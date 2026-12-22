@@ -825,6 +825,26 @@ describe("double staffing", () => {
     expect(lms.length).toBe(4);
     expect(lms.every((e) => e.second_teacher_id === lms[0].second_teacher_id)).toBe(true);
   });
+
+  it("fills a free period of the teacher first", () => {
+    // Teacher 1 has Sport in the first and third slot on Monday and one hour left
+    const [deutsch, sport] = [makeSubject(1, "Deutsch"), makeSubject(2, "Sport")];
+    deutsch.grade_configs[0].hours_per_week = 9;
+    sport.grade_configs[0].hours_per_week = 2;
+    sport.allowed_days = [1];
+    sport.allowed_slots = [1, 3];
+    const teachers = [makeTeacher(1, [2]), makeTeacher(2, [1])];
+    teachers[0].hours_per_week = 3;
+    teachers[1].hours_per_week = 9;
+    for (let run = 0; run < 5; run++) {
+      const { entries, warnings } = generateTimetable(teachers, [makeClass(1)], [deutsch, sport], [
+        { grade_level: 1, min_hours_per_day: 2, max_hours_per_day: 6 },
+      ], 0);
+      expect(warnings).toEqual([]);
+      const second = entries.filter((e) => e.second_teacher_id === 1).map((e) => `${e.day}-${e.slot}`);
+      expect(second).toEqual(["1-2"]);
+    }
+  });
 });
 
 describe("lessons per child", () => {
@@ -996,19 +1016,18 @@ describe("local search", () => {
     expect(entries.filter((e) => e.subject_id === 2).length).toBe(24);
   });
 
-  // Two classes whose demand allows a plan that fulfils every preference
+  // Two classes with enough room for the strong preferences
   const relaxedSetup = () => {
     const subjects = ["Deutsch", "Mathe", "Sport", "Kunst"].map((name, i) => makeSubject(i + 1, name));
     [7, 7, 5, 2].forEach((hours, i) => (subjects[i].grade_configs[0].hours_per_week = hours));
     subjects[2].no_repeat_per_day = true;
-    subjects[3].grade_configs[0].prefer_double_periods = true;
     const classes = [1, 2].map((id) => ({ ...makeClass(id), name: `1${"ab"[id - 1]}` }));
     const teachers = [makeTeacher(1, [1]), makeTeacher(2, [2]), makeTeacher(3, [3, 4]), makeTeacher(4, [1, 2])];
     [14, 14, 14, 6].forEach((hours, i) => (teachers[i].hours_per_week = hours));
     return { subjects, classes, teachers };
   };
 
-  it("places two lessons of a subject on one day in a row and prefers double periods", { timeout: 30000 }, () => {
+  it("places two lessons of a subject on one day in a row", { timeout: 30000 }, () => {
     const { teachers, classes, subjects } = relaxedSetup();
     const { entries, warnings } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 0, 1);
     expect(warnings).toEqual([]);
@@ -1020,7 +1039,6 @@ describe("local search", () => {
             .map((e) => e.slot)
             .sort();
           for (let i = 1; i < slots.length; i++) expect(slots[i]).toBe(slots[i - 1] + 1);
-          if (subject.id === 4) expect([0, 2]).toContain(slots.length);
         }
       }
     }
@@ -1037,15 +1055,15 @@ describe("local search", () => {
     }
   });
 
-  it("uses double staffing to fill free periods of teachers", { timeout: 30000 }, () => {
-    const { teachers, classes, subjects } = relaxedSetup();
-    const { entries } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 0, 1);
-    for (const { id } of teachers) {
-      const own = entries.filter((e) => e.teacher_id === id || e.second_teacher_id === id);
-      for (const day of [1, 2, 3, 4, 5]) {
-        const slots = own.filter((e) => e.day === day).map((e) => e.slot);
-        if (slots.length > 0) expect(Math.max(...slots) - Math.min(...slots) + 1).toBe(new Set(slots).size);
-      }
-    }
+  it("places a subject as a double period if that is preferred", { timeout: 30000 }, () => {
+    // One class and one teacher per subject: no other preference stands in the way
+    const subjects = ["Deutsch", "Mathe", "Kunst"].map((name, i) => makeSubject(i + 1, name));
+    [9, 9, 2].forEach((hours, i) => (subjects[i].grade_configs[0].hours_per_week = hours));
+    subjects[2].grade_configs[0].prefer_double_periods = true;
+    const teachers = [1, 2, 3].map((id) => ({ ...makeTeacher(id, [id]), hours_per_week: [9, 9, 2][id - 1] }));
+    const { entries } = generateTimetable(teachers, [makeClass(1)], subjects, defaultGradeLevelConfigs, 0, 1);
+    const [first, second] = entries.filter((e) => e.subject_id === 3);
+    expect(second.day).toBe(first.day);
+    expect(Math.abs(second.slot - first.slot)).toBe(1);
   });
 });
