@@ -139,6 +139,9 @@ export function TeachersPage() {
                     {teacher.is_class_teacher && (
                       <Badge variant="outline" className="ml-2 text-xs">KL</Badge>
                     )}
+                    {teacher.is_liv && (
+                      <Badge variant="outline" className="ml-2 text-xs border-violet-300 text-violet-700">LiV</Badge>
+                    )}
                   </td>
                   <td className="p-3">
                     <Badge variant="secondary">{teacher.abbreviation}</Badge>
@@ -191,6 +194,7 @@ export function TeachersPage() {
         initial={editing}
         subjects={subjects}
         classes={classes}
+        teachers={teachers}
       />
     </div>
   );

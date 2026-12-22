@@ -13,6 +13,7 @@ import type {
   GradeLevel,
   AllowedSubjectEntry,
   SubjectCategory,
+  DoubleStaffKind,
 } from "@/types";
 
 let db: Database | null = null;
@@ -63,6 +64,25 @@ export async function getDb(): Promise<Database> {
     } catch { /* column already exists */ }
     try {
       await db.execute("ALTER TABLE subject_grade_configs ADD COLUMN category_override TEXT");
+    } catch { /* column already exists */ }
+    // LiV support (Lehrkraft im Vorbereitungsdienst)
+    try {
+      await db.execute("ALTER TABLE teachers ADD COLUMN is_liv INTEGER NOT NULL DEFAULT 0");
+    } catch { /* column already exists */ }
+    await db.execute(`CREATE TABLE IF NOT EXISTS teacher_liv_subjects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+      subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+      mentor_teacher_id INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
+      substitute_teacher_id INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
+      eu_hours INTEGER NOT NULL DEFAULT 1,
+      hospitation_hours INTEGER NOT NULL DEFAULT 0,
+      anleitung_hours INTEGER NOT NULL DEFAULT 0,
+      eu_class_ids TEXT NOT NULL DEFAULT '[]',
+      UNIQUE(teacher_id, subject_id)
+    )`);
+    try {
+      await db.execute("ALTER TABLE timetable_double_staff ADD COLUMN kind TEXT NOT NULL DEFAULT 'normal'");
     } catch { /* column already exists */ }
   }
   return db;
@@ -273,9 +293,20 @@ type TeacherRow = {
   additional_duty_hours: number;
   has_free_slots: number;
   free_slots: string;
+  is_liv: number;
 };
 type TeacherSubjectRow = { teacher_id: number; subject_id: number };
 type TeacherSubjectClassRow = { teacher_id: number; subject_id: number; class_id: number };
+type LivSubjectRow = {
+  teacher_id: number;
+  subject_id: number;
+  mentor_teacher_id: number | null;
+  substitute_teacher_id: number | null;
+  eu_hours: number;
+  hospitation_hours: number;
+  anleitung_hours: number;
+  eu_class_ids: string;
+};
 
 export async function getTeachers(): Promise<Teacher[]> {
   const db = await getDb();
@@ -296,6 +327,9 @@ export async function getTeachers(): Promise<Teacher[]> {
   );
   const forbiddenSubjects = await db.select<TeacherSubjectRow[]>(
     `SELECT * FROM teacher_forbidden_subjects WHERE teacher_id IN (${ids.join(",")})`,
+  );
+  const livSubjectRows = await db.select<LivSubjectRow[]>(
+    `SELECT * FROM teacher_liv_subjects WHERE teacher_id IN (${ids.join(",")}) ORDER BY id`,
   );
 
   return rows.map((r) => ({
@@ -325,6 +359,18 @@ export async function getTeachers(): Promise<Teacher[]> {
     additional_duty_hours: r.additional_duty_hours ?? 0,
     has_free_slots: r.has_free_slots === 1,
     free_slots: (JSON.parse(r.free_slots ?? "[]") as number[]),
+    is_liv: r.is_liv === 1,
+    liv_subjects: livSubjectRows
+      .filter((l) => l.teacher_id === r.id)
+      .map((l) => ({
+        subject_id: l.subject_id,
+        mentor_teacher_id: l.mentor_teacher_id,
+        substitute_teacher_id: l.substitute_teacher_id,
+        eu_hours: l.eu_hours,
+        hospitation_hours: l.hospitation_hours,
+        anleitung_hours: l.anleitung_hours,
+        eu_class_ids: JSON.parse(l.eu_class_ids ?? "[]") as number[],
+      })),
   }));
 }
 
@@ -333,8 +379,8 @@ export async function createTeacher(data: TeacherFormData): Promise<number> {
   const result = await db.execute(
     `INSERT INTO teachers (first_name, last_name, abbreviation, hours_per_week,
      is_class_teacher, has_free_day, free_days, own_class_id,
-     additional_duty_name, additional_duty_hours, has_free_slots, free_slots)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+     additional_duty_name, additional_duty_hours, has_free_slots, free_slots, is_liv)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       data.first_name,
       data.last_name,
@@ -348,6 +394,7 @@ export async function createTeacher(data: TeacherFormData): Promise<number> {
       data.additional_duty_hours,
       data.has_free_slots ? 1 : 0,
       JSON.stringify(data.free_slots),
+      data.is_liv ? 1 : 0,
     ],
   );
   const id = result.lastInsertId as number;
@@ -360,7 +407,7 @@ export async function updateTeacher(id: number, data: TeacherFormData): Promise<
   await db.execute(
     `UPDATE teachers SET first_name=?, last_name=?, abbreviation=?, hours_per_week=?,
      is_class_teacher=?, has_free_day=?, free_days=?, own_class_id=?,
-     additional_duty_name=?, additional_duty_hours=?, has_free_slots=?, free_slots=? WHERE id=?`,
+     additional_duty_name=?, additional_duty_hours=?, has_free_slots=?, free_slots=?, is_liv=? WHERE id=?`,
     [
       data.first_name,
       data.last_name,
@@ -374,12 +421,14 @@ export async function updateTeacher(id: number, data: TeacherFormData): Promise<
       data.additional_duty_hours,
       data.has_free_slots ? 1 : 0,
       JSON.stringify(data.free_slots),
+      data.is_liv ? 1 : 0,
       id,
     ],
   );
   await db.execute("DELETE FROM teacher_allowed_subjects WHERE teacher_id = ?", [id]);
   await db.execute("DELETE FROM teacher_allowed_subject_classes WHERE teacher_id = ?", [id]);
   await db.execute("DELETE FROM teacher_forbidden_subjects WHERE teacher_id = ?", [id]);
+  await db.execute("DELETE FROM teacher_liv_subjects WHERE teacher_id = ?", [id]);
   await _saveTeacherSubjects(db, id, data);
 }
 
@@ -406,6 +455,26 @@ async function _saveTeacherSubjects(db: Database, id: number, data: TeacherFormD
       "INSERT INTO teacher_forbidden_subjects (teacher_id, subject_id) VALUES (?,?)",
       [id, sid],
     );
+  }
+  if (data.is_liv) {
+    for (const cfg of data.liv_subjects) {
+      await db.execute(
+        `INSERT INTO teacher_liv_subjects
+         (teacher_id, subject_id, mentor_teacher_id, substitute_teacher_id,
+          eu_hours, hospitation_hours, anleitung_hours, eu_class_ids)
+         VALUES (?,?,?,?,?,?,?,?)`,
+        [
+          id,
+          cfg.subject_id,
+          cfg.mentor_teacher_id,
+          cfg.substitute_teacher_id,
+          cfg.eu_hours,
+          cfg.hospitation_hours,
+          cfg.anleitung_hours,
+          JSON.stringify(cfg.eu_class_ids),
+        ],
+      );
+    }
   }
 }
 
@@ -506,6 +575,7 @@ type EntryRow = {
   second_teacher_abbreviation: string | null;
   second_teacher_last_name: string | null;
   second_teacher_first_name: string | null;
+  second_teacher_kind: string | null;
 };
 
 export async function getTimetables(): Promise<Timetable[]> {
@@ -531,6 +601,7 @@ export async function getTimetableEntries(timetableId: number): Promise<Timetabl
        t.last_name as teacher_last_name,
        t.first_name as teacher_first_name,
        tds.teacher_id as second_teacher_id,
+       tds.kind as second_teacher_kind,
        t2.abbreviation as second_teacher_abbreviation,
        t2.last_name as second_teacher_last_name,
        t2.first_name as second_teacher_first_name
@@ -562,6 +633,9 @@ export async function getTimetableEntries(timetableId: number): Promise<Timetabl
     second_teacher_abbreviation: r.second_teacher_abbreviation ?? undefined,
     second_teacher_name: r.second_teacher_last_name
       ? `${r.second_teacher_first_name} ${r.second_teacher_last_name}`
+      : undefined,
+    second_teacher_kind: r.second_teacher_id
+      ? ((r.second_teacher_kind ?? "normal") as DoubleStaffKind)
       : undefined,
   }));
 }
@@ -595,8 +669,8 @@ export async function saveTimetable(
     );
     if (entry.second_teacher_id) {
       await db.execute(
-        "INSERT INTO timetable_double_staff (entry_id, teacher_id) VALUES (?,?)",
-        [entryResult.lastInsertId as number, entry.second_teacher_id],
+        "INSERT INTO timetable_double_staff (entry_id, teacher_id, kind) VALUES (?,?,?)",
+        [entryResult.lastInsertId as number, entry.second_teacher_id, entry.second_teacher_kind ?? "normal"],
       );
     }
   }
@@ -626,12 +700,12 @@ export async function swapTimetableEntries(idA: number, idB: number): Promise<vo
   const b = rows.find((r) => r.id === idB)!;
 
   // Read double-staffing for both entries before swapping
-  const dsRows = await db.select<{ entry_id: number; teacher_id: number }[]>(
-    "SELECT entry_id, teacher_id FROM timetable_double_staff WHERE entry_id IN (?, ?)",
+  const dsRows = await db.select<{ entry_id: number; teacher_id: number; kind: string | null }[]>(
+    "SELECT entry_id, teacher_id, kind FROM timetable_double_staff WHERE entry_id IN (?, ?)",
     [idA, idB],
   );
-  const dsA = dsRows.filter((r) => r.entry_id === idA).map((r) => r.teacher_id);
-  const dsB = dsRows.filter((r) => r.entry_id === idB).map((r) => r.teacher_id);
+  const dsA = dsRows.filter((r) => r.entry_id === idA).map((r) => ({ teacher_id: r.teacher_id, kind: r.kind ?? "normal" }));
+  const dsB = dsRows.filter((r) => r.entry_id === idB).map((r) => ({ teacher_id: r.teacher_id, kind: r.kind ?? "normal" }));
 
   // Swap day/slot
   await db.execute("UPDATE timetable_entries SET day=?, slot=? WHERE id=?", [b.day, b.slot, idA]);
@@ -641,11 +715,11 @@ export async function swapTimetableEntries(idA: number, idB: number): Promise<vo
   // Entry A moves to B's old slot → A gets B's double-staffing teachers
   // Entry B moves to A's old slot → B gets A's double-staffing teachers
   await db.execute("DELETE FROM timetable_double_staff WHERE entry_id IN (?, ?)", [idA, idB]);
-  for (const tid of dsB) {
-    await db.execute("INSERT INTO timetable_double_staff (entry_id, teacher_id) VALUES (?, ?)", [idA, tid]);
+  for (const ds of dsB) {
+    await db.execute("INSERT INTO timetable_double_staff (entry_id, teacher_id, kind) VALUES (?, ?, ?)", [idA, ds.teacher_id, ds.kind]);
   }
-  for (const tid of dsA) {
-    await db.execute("INSERT INTO timetable_double_staff (entry_id, teacher_id) VALUES (?, ?)", [idB, tid]);
+  for (const ds of dsA) {
+    await db.execute("INSERT INTO timetable_double_staff (entry_id, teacher_id, kind) VALUES (?, ?, ?)", [idB, ds.teacher_id, ds.kind]);
   }
   await db.execute("UPDATE timetable_entries SET is_double_staffed=? WHERE id=?", [dsB.length > 0 ? 1 : 0, idA]);
   await db.execute("UPDATE timetable_entries SET is_double_staffed=? WHERE id=?", [dsA.length > 0 ? 1 : 0, idB]);

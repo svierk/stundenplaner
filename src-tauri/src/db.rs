@@ -256,6 +256,27 @@ pub fn get_migrations() -> Vec<Migration> {
             sql: "ALTER TABLE subjects ADD COLUMN must_be_boundary INTEGER NOT NULL DEFAULT 0;",
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 18,
+            description: "add_liv_support",
+            sql: "
+                ALTER TABLE teachers ADD COLUMN is_liv INTEGER NOT NULL DEFAULT 0;
+                CREATE TABLE IF NOT EXISTS teacher_liv_subjects (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+                    subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+                    mentor_teacher_id INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
+                    substitute_teacher_id INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
+                    eu_hours INTEGER NOT NULL DEFAULT 1,
+                    hospitation_hours INTEGER NOT NULL DEFAULT 0,
+                    anleitung_hours INTEGER NOT NULL DEFAULT 0,
+                    eu_class_ids TEXT NOT NULL DEFAULT '[]',
+                    UNIQUE(teacher_id, subject_id)
+                );
+                ALTER TABLE timetable_double_staff ADD COLUMN kind TEXT NOT NULL DEFAULT 'normal';
+            ",
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

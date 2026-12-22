@@ -24,6 +24,7 @@ import type {
   SchoolClass,
   Weekday,
   AllowedSubjectEntry,
+  LivSubjectConfig,
 } from "@/types";
 import { WEEKDAYS } from "@/types";
 
@@ -34,6 +35,19 @@ interface TeacherFormProps {
   initial?: Teacher;
   subjects: Subject[];
   classes: SchoolClass[];
+  teachers: Teacher[];
+}
+
+function emptyLivConfig(): LivSubjectConfig {
+  return {
+    subject_id: 0,
+    mentor_teacher_id: null,
+    substitute_teacher_id: null,
+    eu_hours: 1,
+    hospitation_hours: 0,
+    anleitung_hours: 0,
+    eu_class_ids: [],
+  };
 }
 
 function AllowedSubjectSelect({
@@ -147,7 +161,150 @@ function ForbiddenSubjectSelect({
   );
 }
 
-export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classes }: TeacherFormProps) {
+function LivSubjectConfigEditor({
+  title,
+  config,
+  subjects,
+  classes,
+  mentorCandidates,
+  otherSubjectId,
+  onChange,
+}: {
+  title: string;
+  config: LivSubjectConfig;
+  subjects: Subject[];
+  classes: SchoolClass[];
+  mentorCandidates: Teacher[];
+  otherSubjectId: number;
+  onChange: (cfg: LivSubjectConfig) => void;
+}) {
+  const toggleEuClass = (classId: number) => {
+    onChange({
+      ...config,
+      eu_class_ids: config.eu_class_ids.includes(classId)
+        ? config.eu_class_ids.filter((c) => c !== classId)
+        : [...config.eu_class_ids, classId],
+    });
+  };
+
+  return (
+    <div className="rounded-md border border-gray-200 p-3 space-y-3 bg-gray-50">
+      <p className="text-sm font-medium">{title}</p>
+
+      <div className="grid grid-cols-3 gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-sm text-muted-foreground">Fach</Label>
+          <Select
+            value={config.subject_id ? config.subject_id.toString() : ""}
+            onValueChange={(v) => onChange({ ...config, subject_id: Number(v) })}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Fach wählen" />
+            </SelectTrigger>
+            <SelectContent>
+              {subjects
+                .filter((s) => s.id !== otherSubjectId)
+                .map((s) => (
+                  <SelectItem key={s.id} value={s.id.toString()}>
+                    {s.name}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm text-muted-foreground">Ausbildungslehrkraft</Label>
+          <Select
+            value={config.mentor_teacher_id?.toString() ?? ""}
+            onValueChange={(v) => onChange({ ...config, mentor_teacher_id: Number(v) })}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Lehrkraft wählen" />
+            </SelectTrigger>
+            <SelectContent>
+              {mentorCandidates.map((t) => (
+                <SelectItem key={t.id} value={t.id.toString()}>
+                  {t.abbreviation} – {t.first_name} {t.last_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm text-muted-foreground">Vertretung (Reststunden)</Label>
+          <Select
+            value={config.substitute_teacher_id?.toString() ?? "none"}
+            onValueChange={(v) =>
+              onChange({ ...config, substitute_teacher_id: v === "none" ? null : Number(v) })
+            }
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Keine" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Keine</SelectItem>
+              {mentorCandidates.map((t) => (
+                <SelectItem key={t.id} value={t.id.toString()}>
+                  {t.abbreviation} – {t.first_name} {t.last_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-sm text-muted-foreground">Eigenverantwortlich (EU)</Label>
+          <Input
+            type="number"
+            min={1}
+            max={20}
+            value={config.eu_hours}
+            onChange={(e) => onChange({ ...config, eu_hours: Number(e.target.value) })}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm text-muted-foreground">Hospitation</Label>
+          <Input
+            type="number"
+            min={0}
+            max={20}
+            value={config.hospitation_hours}
+            onChange={(e) => onChange({ ...config, hospitation_hours: Number(e.target.value) })}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm text-muted-foreground">Unter Anleitung (UuA)</Label>
+          <Input
+            type="number"
+            min={0}
+            max={20}
+            value={config.anleitung_hours}
+            onChange={(e) => onChange({ ...config, anleitung_hours: Number(e.target.value) })}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label className="text-sm text-muted-foreground">EU-Klassen</Label>
+        <div className="flex gap-3 flex-wrap">
+          {classes.map((c) => (
+            <label key={c.id} className="flex items-center gap-1.5 cursor-pointer text-sm">
+              <Checkbox
+                checked={config.eu_class_ids.includes(c.id)}
+                onCheckedChange={() => toggleEuClass(c.id)}
+              />
+              <span>{c.name}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classes, teachers }: TeacherFormProps) {
   const [firstName, setFirstName] = useState(initial?.first_name ?? "");
   const [lastName, setLastName] = useState(initial?.last_name ?? "");
   const [abbreviation, setAbbreviation] = useState(initial?.abbreviation ?? "");
@@ -167,7 +324,36 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
   const [additionalDutyHours, setAdditionalDutyHours] = useState(initial?.additional_duty_hours ?? 1);
   const [hasFreeSlots, setHasFreeSlots] = useState(initial?.has_free_slots ?? false);
   const [freeSlots, setFreeSlots] = useState<number[]>(initial?.free_slots ?? []);
+  const [isLiv, setIsLiv] = useState(initial?.is_liv ?? false);
+  const [livSubjects, setLivSubjects] = useState<LivSubjectConfig[]>(
+    initial?.liv_subjects?.length === 2 ? initial.liv_subjects : [emptyLivConfig(), emptyLivConfig()],
+  );
   const [saving, setSaving] = useState(false);
+
+  // Mentors/substitutes must be regular teachers (not LiVs) and not the teacher being edited.
+  const mentorCandidates = teachers.filter((t) => !t.is_liv && t.id !== initial?.id);
+
+  const livBudgetSum = livSubjects.reduce(
+    (sum, c) => sum + c.eu_hours + c.hospitation_hours + c.anleitung_hours,
+    0,
+  );
+  const livAvailableHours = hoursPerWeek - (hasAdditionalDuty ? additionalDutyHours : 0);
+  const livErrors: string[] = [];
+  if (isLiv) {
+    if (livSubjects.some((c) => !c.subject_id)) livErrors.push("Beide Ausbildungsfächer müssen gewählt sein.");
+    if (livSubjects[0].subject_id && livSubjects[0].subject_id === livSubjects[1].subject_id)
+      livErrors.push("Die beiden Ausbildungsfächer müssen verschieden sein.");
+    if (livSubjects.some((c) => c.mentor_teacher_id === null))
+      livErrors.push("Für beide Fächer muss eine Ausbildungslehrkraft gewählt sein.");
+    if (livSubjects.some((c) => c.eu_hours < 1))
+      livErrors.push("Je Fach ist mindestens 1 Stunde eigenverantwortlicher Unterricht erforderlich.");
+    if (livSubjects.some((c) => c.subject_id && c.eu_class_ids.length === 0))
+      livErrors.push("Je Fach muss mindestens eine EU-Klasse gewählt sein.");
+    if (livBudgetSum > livAvailableHours)
+      livErrors.push(
+        `Summe der LiV-Stundenbudgets (${livBudgetSum}) übersteigt die verfügbaren Stunden (${livAvailableHours}).`,
+      );
+  }
 
   const toggleFreeDay = (day: Weekday) => {
     setFreeDays((prev) =>
@@ -194,12 +380,14 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
         has_free_day: hasFreeDay,
         free_days: hasFreeDay ? freeDays : [],
         own_class_id: isClassTeacher ? ownClassId : null,
-        allowed_subjects: allowedSubjects,
-        forbidden_subject_ids: forbiddenSubjectIds,
+        allowed_subjects: isLiv ? [] : allowedSubjects,
+        forbidden_subject_ids: isLiv ? [] : forbiddenSubjectIds,
         additional_duty_name: hasAdditionalDuty ? additionalDutyName.trim() || null : null,
         additional_duty_hours: hasAdditionalDuty ? additionalDutyHours : 0,
         has_free_slots: hasFreeSlots,
         free_slots: hasFreeSlots ? freeSlots : [],
+        is_liv: isLiv,
+        liv_subjects: isLiv ? livSubjects : [],
       });
       onClose();
     } catch {
@@ -209,7 +397,8 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
     }
   };
 
-  const isValid = firstName.trim() && lastName.trim() && abbreviation.trim();
+  const isValid =
+    firstName.trim() && lastName.trim() && abbreviation.trim() && (!isLiv || livErrors.length === 0);
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -371,19 +560,56 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
               )}
             </div>
 
+            {/* LiV (Lehrkraft im Vorbereitungsdienst) */}
+            <div className="space-y-3 p-3">
+              <div className="flex items-center gap-2">
+                <Checkbox id="isLiv" checked={isLiv} onCheckedChange={(v) => setIsLiv(!!v)} />
+                <Label htmlFor="isLiv">Lehrkraft im Vorbereitungsdienst (LiV)</Label>
+              </div>
+              {isLiv && (
+                <div className="pl-6 space-y-3">
+                  {livSubjects.map((cfg, i) => (
+                    <LivSubjectConfigEditor
+                      key={i}
+                      title={`Ausbildungsfach ${i + 1}`}
+                      config={cfg}
+                      subjects={subjects}
+                      classes={classes}
+                      mentorCandidates={mentorCandidates}
+                      otherSubjectId={livSubjects[1 - i].subject_id}
+                      onChange={(updated) =>
+                        setLivSubjects((prev) => prev.map((c, j) => (j === i ? updated : c)))
+                      }
+                    />
+                  ))}
+                  {livErrors.length > 0 && (
+                    <ul className="text-xs text-red-600 space-y-0.5">
+                      {livErrors.map((err) => (
+                        <li key={err}>{err}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+
           </div>
 
-          <AllowedSubjectSelect
-            subjects={subjects}
-            classes={classes}
-            allowed={allowedSubjects}
-            onChange={setAllowedSubjects}
-          />
-          <ForbiddenSubjectSelect
-            subjects={subjects}
-            selected={forbiddenSubjectIds}
-            onChange={setForbiddenSubjectIds}
-          />
+          {!isLiv && (
+            <>
+              <AllowedSubjectSelect
+                subjects={subjects}
+                classes={classes}
+                allowed={allowedSubjects}
+                onChange={setAllowedSubjects}
+              />
+              <ForbiddenSubjectSelect
+                subjects={subjects}
+                selected={forbiddenSubjectIds}
+                onChange={setForbiddenSubjectIds}
+              />
+            </>
+          )}
         </div>
 
         <DialogFooter>

@@ -32,6 +32,24 @@ import { exportTimetableToExcel } from "@/utils/excel-export";
 import { WEEKDAYS } from "@/types";
 import type { Subject, Timetable, TimetableEntry, Weekday } from "@/types";
 
+// Marker suffixes for the second teacher, distinguishing LiV attachment categories
+// from regular double staffing: (M) mentor-accompanied EU hour, (H) Hospitation,
+// (A) Unterricht unter Anleitung.
+const KIND_SUFFIX: Record<string, string> = {
+  eu_mentor: " (M)",
+  hospitation: " (H)",
+  anleitung: " (A)",
+  normal: "",
+};
+const KIND_LABEL: Record<string, string> = {
+  eu_mentor: "Begleitung",
+  hospitation: "Hospitation",
+  anleitung: "Anleitung",
+  normal: "",
+};
+const secondLabel = (e: TimetableEntry) =>
+  `${e.second_teacher_abbreviation}${KIND_SUFFIX[e.second_teacher_kind ?? "normal"]}`;
+
 function isValidSwap(
   src: TimetableEntry,
   tgt: TimetableEntry,
@@ -497,7 +515,7 @@ export function TimetablePage() {
                               <div className="text-muted-foreground">
                                 {e.teacher_abbreviation}
                                 {e.is_double_staffed && e.second_teacher_abbreviation && (
-                                  <span className="text-emerald-700"> + {e.second_teacher_abbreviation}</span>
+                                  <span className="text-emerald-700"> + {secondLabel(e)}</span>
                                 )}
                               </div>
                             </>
@@ -515,7 +533,7 @@ export function TimetablePage() {
                                   <div className="text-muted-foreground">
                                     {e.teacher_abbreviation}
                                     {e.is_double_staffed && e.second_teacher_abbreviation && (
-                                      <span className="text-emerald-700"> + {e.second_teacher_abbreviation}</span>
+                                      <span className="text-emerald-700"> + {secondLabel(e)}</span>
                                     )}
                                   </div>
                                 </div>
@@ -535,7 +553,7 @@ export function TimetablePage() {
                                 <span className="text-muted-foreground shrink-0">
                                   {e.teacher_abbreviation}
                                   {e.is_double_staffed && e.second_teacher_abbreviation && (
-                                    <span className="text-emerald-700"> +{e.second_teacher_abbreviation}</span>
+                                    <span className="text-emerald-700"> +{secondLabel(e)}</span>
                                   )}
                                 </span>
                               </div>
@@ -608,10 +626,16 @@ export function TimetablePage() {
                         if (matching.length === 0) return null;
                         if (matching.length === 1) {
                           const e = matching[0];
+                          const isSecondary =
+                            e.is_double_staffed && e.second_teacher_abbreviation === teacher.abbreviation;
+                          const kindLabel = isSecondary ? KIND_LABEL[e.second_teacher_kind ?? "normal"] : "";
                           return (
                             <>
                               <div className="font-medium">{e.subject_name}</div>
-                              <div className="text-muted-foreground">{e.class_name}</div>
+                              <div className="text-muted-foreground">
+                                {e.class_name}
+                                {kindLabel && <span className="text-emerald-700"> ({kindLabel})</span>}
+                              </div>
                             </>
                           );
                         }
