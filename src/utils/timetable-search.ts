@@ -1,13 +1,16 @@
 import type { Teacher, SchoolClass, Subject, Weekday, GradeLevel, GradeLevelConfig, DoubleStaffKind } from "@/types";
 import {
+  arePartners,
   canTeachSubject,
   effectiveHours,
+  getSplitGroups,
   getSubjectAllowedDays,
   getSubjectAllowedSlots,
   isAgAssignment,
   isTeacherAvailableAtSlot,
   isTeacherAvailableOnDay,
   needsBoundary,
+  prefersDoublePeriods,
   shuffle,
   teacherSubjectPriority,
 } from "./scheduler-rules";
@@ -61,10 +64,15 @@ const COMPANION_MISSING = 2 * HARD;
 // Preferences
 const FALLBACK_TEACHER = 400; // per hour
 const NOT_DESIGNATED = 150; // per hour, although another teacher is designated
-const TEACHER_GAP = 60; // per free period
+const TEACHER_GAP = 200; // per free period
+const SPLIT_LESSONS = 400; // same subject and teacher twice a day, but not in a row
+const MANY_LATE_STARTS = 400; // per day a class starts late beyond MAX_LATE_STARTS
+const SINGLE_LESSON = 100; // per single lesson where double periods are preferred
 const CROWDED_DAY = 300; // per hour beyond two of the same subject on one day
 const LATE_START = 300; // per slot a class starts after the second one
 const WORKLOAD = 4; // evens out main subjects between teachers
+
+const MAX_LATE_STARTS = 2; // days per week a class may start after the first slot
 
 const START_TEMPERATURE = 1600;
 const END_TEMPERATURE = 40;
@@ -104,7 +112,10 @@ interface Companion {
 
 interface ClassPart {
   subjects: number[];
+  sources: (Role | number)[]; // by subject: who teaches it, a role or a fixed teacher
+  preferDouble: boolean[]; // by subject
   regular: boolean;
+  wholeClass: boolean; // regular lesson for all children, unlike e.g. Religion
   boundary: boolean;
 }
 
@@ -133,6 +144,13 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
   const subjectIndex = new Map(subjects.map((s, i) => [s.id, i]));
   const capacity = teachers.map(effectiveHours);
   const minHours = classes.map((c) => gradeConfig.get(c.grade_level)?.min_hours_per_day ?? 4);
+  // Subjects of which every child attends only one, by class
+  const splitPartners = classes.map((c) => getSplitGroups(c, subjects));
+  const splitGroups = splitPartners.map((partners) => {
+    const groups = [...partners].map(([id, others]) => [id, ...others].map((s) => subjectIndex.get(s)!));
+    const isCovered = (group: number[], i: number) => groups.some((g, j) => j < i && group.every((s) => g.includes(s)));
+    return groups.filter((g, i) => !isCovered(g, i));
+  });
   const available = teachers.map((t) =>
     Array.from({ length: positions }, (_, p) =>
       isTeacherAvailableOnDay(t, toWeekday(p)) && isTeacherAvailableAtSlot(t, toSlot(p)),
@@ -151,6 +169,8 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
   const cells: (Package | null)[] = Array(classes.length * positions).fill(null);
   const overlays: (Package | null)[] = Array(classes.length * positions).fill(null);
   const classDayCost = new Int32Array(classes.length * 5);
+  const startsLate = new Uint8Array(classes.length * 5);
+  const lateStarts = new Int32Array(classes.length);
 
   // Parallel restrictions: number of simultaneous lessons per restricted subject
   const restricted = subjects.map((s) => s.no_parallel_classes || isExcludedBySomeone(s));
@@ -375,6 +395,13 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
   function refreshClassDay(c: number, day: number) {
     const key = c * 5 + day;
     const next = costOfClassDay(c, day);
+    const late = isLateStart(c, day) ? 1 : 0;
+    if (late !== startsLate[key]) {
+      cost -= Math.max(0, lateStarts[c] - MAX_LATE_STARTS) * MANY_LATE_STARTS;
+      lateStarts[c] += late - startsLate[key];
+      cost += Math.max(0, lateStarts[c] - MAX_LATE_STARTS) * MANY_LATE_STARTS;
+      startsLate[key] = late;
+    }
     cost += next - classDayCost[key];
     classDayCost[key] = next;
   }
@@ -410,12 +437,39 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
     return sum;
   }
 
+  function isLateStart(c: number, day: number): boolean {
+    const start = c * positions + day * slotsPerDay;
+    if (cells[start] || overlays[start]) return false;
+    for (let s = 1; s < slotsPerDay; s++) if (cells[start + s] || overlays[start + s]) return true;
+    return false;
+  }
+
+  // Lessons of split subjects count as far as every child has one of them that day
+  function countSplitLessons(c: number, start: number): number {
+    let lessons = 0;
+    for (const group of splitGroups[c]) {
+      let fewest = slotsPerDay;
+      for (const subject of group) {
+        let own = 0;
+        for (let cell = start; cell < start + slotsPerDay; cell++) {
+          if (cells[cell]?.parts[c].wholeClass || overlays[cell]?.parts[c].wholeClass) continue;
+          if (hasSubject(cell, c, subject)) own++;
+        }
+        if (own < fewest) fewest = own;
+        if (fewest === 0) break;
+      }
+      lessons += fewest;
+    }
+    return lessons;
+  }
+
   function costOfClassDay(c: number, day: number): number {
     const start = c * positions + day * slotsPerDay;
     let first = -1;
     let last = -1;
     let used = 0;
     let regular = 0;
+    let isSplit = false;
     let sum = 0;
     for (let s = 0; s < slotsPerDay; s++) {
       const pack = cells[start + s];
@@ -424,31 +478,45 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
       if (first < 0) first = s;
       last = s;
       used++;
-      if (pack?.parts[c].regular || overlay?.parts[c].regular) regular++;
+      if (pack?.parts[c].wholeClass || overlay?.parts[c].wholeClass) regular++;
+      else if (pack?.parts[c].regular || overlay?.parts[c].regular) isSplit = true;
       if (pack && overlay && !mayShareSlot(pack.parts[c], overlay.parts[c])) sum += 2 * CLASS_RULE;
     }
+    if (isSplit) regular += countSplitLessons(c, start);
     if (regular < minHours[c]) sum += (minHours[c] - regular) * CLASS_RULE;
     if (used === 0) return sum;
     if (!classes[c].allow_free_periods) sum += (last - first + 1 - used) * CLASS_RULE;
     if (first > 1) sum += (first - 1) * LATE_START;
     for (let s = first; s <= last; s++) {
-      const isEdge = s === first || s === last;
       const pack = cells[start + s];
       const overlay = overlays[start + s];
-      if (pack) sum += costOfPart(pack.parts[c], c, start + first, start + s, isEdge);
-      if (overlay) sum += costOfPart(overlay.parts[c], c, start + first, start + s, isEdge);
+      if (pack) sum += costOfPart(pack.parts[c], c, start + first, start + s, start + last);
+      if (overlay) sum += costOfPart(overlay.parts[c], c, start + first, start + s, start + last);
     }
     return sum;
   }
 
-  // Compares a lesson with the earlier ones of the same day, starting at cell `first`
-  function costOfPart(part: ClassPart, c: number, first: number, cell: number, isEdge: boolean): number {
-    let sum = part.boundary && !isEdge ? CLASS_RULE : 0;
+  // Compares a lesson with the others of the same day, which lasts from cell `first` to `last`
+  function costOfPart(part: ClassPart, c: number, first: number, cell: number, last: number): number {
+    let sum = part.boundary && cell !== first && cell !== last ? CLASS_RULE : 0;
     for (let i = 0; i < part.subjects.length; i++) {
       const subject = part.subjects[i];
+      if (
+        part.preferDouble[i] &&
+        !(cell > first && hasSubject(cell - 1, c, subject)) &&
+        !(cell < last && hasSubject(cell + 1, c, subject))
+      ) {
+        sum += SINGLE_LESSON;
+      }
       let before = 0;
-      for (let o = first; o < cell; o++) if (hasSubject(o, c, subject)) before++;
+      let previous = -1; // latest lesson by the same teacher
+      for (let o = first; o < cell; o++) {
+        if (!hasSubject(o, c, subject)) continue;
+        before++;
+        if (sourceOf(o, c, subject) === part.sources[i]) previous = o;
+      }
       if (before === 0) continue;
+      if (previous >= 0 && previous < cell - 1) sum += SPLIT_LESSONS;
       if (subjects[subject].no_repeat_per_day) sum += CLASS_RULE;
       if (before >= 2) sum += CROWDED_DAY;
       if (!hasSubject(cell - 1, c, subject)) continue;
@@ -463,6 +531,14 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
     if (pack && pack.parts[c].subjects.includes(subject)) return true;
     const overlay = overlays[cell];
     return !!overlay && overlay.parts[c].subjects.includes(subject);
+  }
+
+  function sourceOf(cell: number, c: number, subject: number): Role | number | undefined {
+    const own = cells[cell]?.parts[c];
+    const index = own ? own.subjects.indexOf(subject) : -1;
+    if (own && index >= 0) return own.sources[index];
+    const overlay = overlays[cell]?.parts[c];
+    return overlay?.sources[overlay.subjects.indexOf(subject)];
   }
 
   function mayShareSlot(a: ClassPart, b: ClassPart): boolean {
@@ -608,13 +684,17 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
     };
 
     const createPackage = (lessons: Lesson[], overlay = false) => {
-      const members = lessons.flatMap((l) => l.assignments.map((a) => ({ subject: l.subject, cls: a.cls })));
+      const members = lessons.flatMap((l) => l.assignments.map((a) => ({ subject: l.subject, cls: a.cls, source: l.role ?? l.fixedTeacher })));
       const parts: ClassPart[] = [];
-      for (const { subject, cls } of members) {
+      for (const { subject, cls, source } of members) {
         const c = classIndex.get(cls.id)!;
-        const part = (parts[c] ??= { subjects: [], regular: false, boundary: false });
+        const part = (parts[c] ??= { subjects: [], sources: [], preferDouble: [], regular: false, wholeClass: false, boundary: false });
+        const isRegular = !isAgAssignment(subjects[subject], cls.grade_level);
         part.subjects.push(subject);
-        part.regular ||= !isAgAssignment(subjects[subject], cls.grade_level);
+        part.sources.push(source);
+        part.preferDouble.push(prefersDoublePeriods(subjects[subject], cls.grade_level));
+        part.regular ||= isRegular;
+        part.wholeClass ||= isRegular && !splitPartners[c].has(subjects[subject].id);
         part.boundary ||= needsBoundary(subjects[subject], cls.grade_level);
       }
       const allowed = Array.from({ length: positions }, (_, p) =>
@@ -754,10 +834,6 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
 
 function pick<T>(list: T[]): T {
   return list[Math.floor(Math.random() * list.length)];
-}
-
-function arePartners(a: Subject, b: Subject): boolean {
-  return a.parallel_partner_subject_ids.includes(b.id) || b.parallel_partner_subject_ids.includes(a.id);
 }
 
 function countGaps(mask: number): number {

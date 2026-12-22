@@ -33,6 +33,7 @@ const defaultGradeConfig = (grade: GradeLevel) => ({
   grade_level: grade,
   hours_per_week: 0,
   category_override: undefined as SubjectCategory | undefined,
+  prefer_double_periods: false,
 });
 
 export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, allClasses }: SubjectFormProps) {
@@ -44,6 +45,7 @@ export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, all
           grade_level: g.grade_level,
           hours_per_week: g.hours_per_week,
           category_override: g.category_override,
+          prefer_double_periods: g.prefer_double_periods ?? false,
         }))
       : GRADE_LEVELS.map(defaultGradeConfig),
   );
@@ -113,6 +115,12 @@ export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, all
   const updateGradeCategoryOverride = (grade: GradeLevel, value: SubjectCategory | undefined) => {
     setGradeConfigs((prev) =>
       prev.map((gc) => (gc.grade_level === grade ? { ...gc, category_override: value } : gc)),
+    );
+  };
+
+  const updateGradePreferDouble = (grade: GradeLevel, value: boolean) => {
+    setGradeConfigs((prev) =>
+      prev.map((gc) => (gc.grade_level === grade ? { ...gc, prefer_double_periods: value } : gc)),
     );
   };
 
@@ -194,6 +202,7 @@ export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, all
                     <th className="text-left p-2 font-medium">Klasse</th>
                     <th className="text-left p-2 font-medium">Std/Woche</th>
                     <th className="text-left p-2 font-medium">Kategorie</th>
+                    <th className="text-left p-2 font-medium">Doppelstunde bevorzugt</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -243,6 +252,14 @@ export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, all
                               ))}
                             </SelectContent>
                           </Select>
+                        </td>
+                        <td className="p-2">
+                          <Checkbox
+                            aria-label={`Doppelstunde in Klasse ${grade} bevorzugt`}
+                            disabled={!active || noDoublePeriods || noRepeatPerDay}
+                            checked={config?.prefer_double_periods ?? false}
+                            onCheckedChange={(checked) => updateGradePreferDouble(grade, checked === true)}
+                          />
                         </td>
                       </tr>
                     );

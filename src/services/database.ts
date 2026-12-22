@@ -65,8 +65,8 @@ export async function getDb(): Promise<Database> {
     try {
       await db.execute("ALTER TABLE subject_grade_configs ADD COLUMN category_override TEXT");
     } catch { /* column already exists */ }
-    // Trainee columns are only created by the migrations: adding them here would collide
-    // with migration 19, which renames the earlier ones.
+    // Everything from migration 19 on is only created by the migrations: adding it here
+    // as well would make them fail.
   }
   return db;
 }
@@ -80,6 +80,7 @@ type GradeConfigRow = {
   grade_level: number;
   hours_per_week: number;
   category_override: string | null;
+  prefer_double_periods: number;
 };
 type DayRow = { subject_id: number; day: number };
 type SlotRow = { subject_id: number; slot: number };
@@ -155,6 +156,7 @@ export async function getSubjects(): Promise<Subject[]> {
           grade_level: g.grade_level as GradeLevel,
           hours_per_week: g.hours_per_week,
           category_override: g.category_override ? g.category_override as SubjectCategory : undefined,
+          prefer_double_periods: g.prefer_double_periods === 1,
         })),
       allowed_days: allowedDays
         .filter((d) => d.subject_id === r.id)
@@ -209,8 +211,8 @@ export async function deleteSubject(id: number): Promise<void> {
 async function _saveSubjectRelations(db: Database, id: number, data: SubjectFormData) {
   for (const gc of data.grade_configs) {
     await db.execute(
-      "INSERT INTO subject_grade_configs (subject_id, grade_level, hours_per_week, category_override) VALUES (?,?,?,?)",
-      [id, gc.grade_level, gc.hours_per_week, gc.category_override ?? null],
+      "INSERT INTO subject_grade_configs (subject_id, grade_level, hours_per_week, category_override, prefer_double_periods) VALUES (?,?,?,?,?)",
+      [id, gc.grade_level, gc.hours_per_week, gc.category_override ?? null, gc.prefer_double_periods ? 1 : 0],
     );
   }
   for (const day of data.allowed_days) {
