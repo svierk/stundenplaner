@@ -7,7 +7,29 @@ import type {
   SchedulerResult,
   GradeLevel,
   GradeLevelConfig,
+  DoubleStaffKind,
 } from "@/types";
+import {
+  canTeachSubject,
+  effectiveHours,
+  getSubjectAllowedDays,
+  getSubjectAllowedSlots,
+  isAgAssignment,
+  isTeacherAvailableAtSlot,
+  isTeacherAvailableOnDay,
+  needsBoundary,
+  shuffle,
+  slotKey,
+  teacherSubjectPriority,
+} from "./scheduler-rules";
+import { searchTimetable } from "./timetable-search";
+
+// Second teacher the local search has planned for a lesson
+interface PlannedCompanion {
+  entry: Omit<TimetableEntry, "id" | "timetable_id">;
+  teacherId: number;
+  kind: DoubleStaffKind;
+}
 
 interface SlotKey {
   day: Weekday;
@@ -34,23 +56,6 @@ interface ClassState {
   subjectDaySlots: Map<string, Set<number>>;
 }
 
-function slotKey(day: Weekday, slot: number): string {
-  return `${day}-${slot}`;
-}
-
-function shuffle<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
-function effectiveHours(teacher: Teacher): number {
-  return Math.max(0, teacher.hours_per_week - teacher.additional_duty_hours);
-}
-
 // Returns true if the teacher is explicitly allowed for this subject in this class.
 // An allowed subject with no class restriction counts for any class.
 function isSubjectAllowedForClass(teacher: Teacher, subjectId: number, classId: number): boolean {
@@ -68,42 +73,6 @@ function isDesignatedForClass(teacher: Teacher, subjectId: number, classId: numb
   return !!entry && entry.class_ids.length > 0 && entry.class_ids.includes(classId);
 }
 
-// Returns true if the teacher is not explicitly forbidden from teaching this subject.
-// Includes fallback capability (priority 3).
-function canTeachSubject(teacher: Teacher, subjectId: number): boolean {
-  return !teacher.forbidden_subject_ids.includes(subjectId);
-}
-
-// Lower number = higher priority.
-// 1 = specifically designated (allowed + class restriction matches this class)
-// 2 = generally allowed (no class restriction)
-// 3 = fallback (not forbidden; includes allowed-for-other-class)
-function teacherSubjectPriority(teacher: Teacher, subjectId: number, classId: number): number {
-  if (teacher.forbidden_subject_ids.includes(subjectId)) return 4;
-  const entry = teacher.allowed_subjects.find((a) => a.subject_id === subjectId);
-  if (!entry) return 3;
-  if (entry.class_ids.length > 0 && entry.class_ids.includes(classId)) return 1;
-  if (entry.class_ids.length === 0) return 2;
-  // Allowed for other classes → fallback for this one (still eligible, just not preferred)
-  return 3;
-}
-
-function isTeacherAvailableOnDay(teacher: Teacher, day: Weekday): boolean {
-  if (!teacher.has_free_day) return true;
-  return !teacher.free_days.includes(day);
-}
-
-function isTeacherAvailableAtSlot(teacher: Teacher, slot: number): boolean {
-  if (!teacher.has_free_slots) return true;
-  return !teacher.free_slots.includes(slot);
-}
-
-function getSubjectAllowedDays(subject: Subject): Weekday[] {
-  return subject.allowed_days.length > 0
-    ? subject.allowed_days
-    : ([1, 2, 3, 4, 5] as Weekday[]);
-}
-
 function wouldViolateDoublePeriodRule(existingSlots: Set<number>, slot: number, noDoublePeriods: boolean): boolean {
   const hasLeft = existingSlots.has(slot - 1);
   const hasRight = existingSlots.has(slot + 1);
@@ -114,13 +83,6 @@ function wouldViolateDoublePeriodRule(existingSlots: Set<number>, slot: number, 
   const runLeft = hasLeft ? (existingSlots.has(slot - 2) ? 2 : 1) : 0;
   const runRight = hasRight ? (existingSlots.has(slot + 2) ? 2 : 1) : 0;
   return runLeft + 1 + runRight > 2;
-}
-
-function getSubjectAllowedSlots(subject: Subject, maxSlot: number): number[] {
-  const slots = subject.allowed_slots.length > 0
-    ? subject.allowed_slots
-    : Array.from({ length: maxSlot }, (_, i) => i + 1);
-  return slots.filter((s) => s <= maxSlot);
 }
 
 /**
@@ -165,33 +127,35 @@ function teacherSlotGapScore(state: TeacherState | null, day: Weekday, slot: num
   return 2;
 }
 
-/**
- * Returns the effective category for a subject at a given grade level,
- * respecting per-grade category_override if set.
- */
-function isAgAssignment(subject: Subject, gradeLevel: GradeLevel): boolean {
-  const gc = subject.grade_configs.find((g) => g.grade_level === gradeLevel);
-  return (gc?.category_override ?? subject.category) === "activity";
-}
-
 export function generateTimetable(
   teachers: Teacher[],
   classes: SchoolClass[],
   subjects: Subject[],
   gradeLevelConfigs: GradeLevelConfig[],
   maxAttempts = 1000,
+  searchRuns = 2,
 ): SchedulerResult {
-  // Try many different random orderings; keep the result with the lowest penalty.
   let best: { result: SchedulerResult; penalty: number } | null = null;
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+  const attempt = (strategy: Strategy) => {
     const candidate = _runScheduler(
-      teachers, classes, subjects, gradeLevelConfigs, best?.penalty ?? Infinity,
+      teachers, classes, subjects, gradeLevelConfigs, best?.penalty ?? Infinity, strategy,
     );
     if (candidate && (!best || candidate.penalty < best.penalty)) best = candidate;
-    if (best?.penalty === 0) break;
+    return best?.penalty === 0;
+  };
+  for (let i = 0; i < searchRuns; i++) {
+    if (attempt("search")) return best!.result;
+  }
+  // The configuration probably cannot be fulfilled completely. Random orderings may
+  // split a subject between teachers, which the search never does.
+  for (let i = 0; i < maxAttempts; i++) {
+    if (attempt("random")) break;
   }
   return best!.result;
 }
+
+// "search" places all lessons with the local search, "random" one by one in random order
+type Strategy = "search" | "random";
 
 // How much a problem counts when comparing attempts. A missing lesson or a broken rule
 // must never be traded for a merely less convenient plan. Short days count per missing hour.
@@ -204,6 +168,7 @@ function _runScheduler(
   subjects: Subject[],
   gradeLevelConfigs: GradeLevelConfig[],
   penaltyLimit: number,
+  strategy: Strategy,
 ): { result: SchedulerResult; penalty: number } | null {
   const warnings: string[] = [];
   let penalty = 0;
@@ -555,13 +520,24 @@ function _runScheduler(
     }
   }
 
+  const plannedHours = strategy === "search"
+    ? searchTimetable({
+        teachers: allTeachers,
+        classes,
+        subjects,
+        gradeLevelConfigs,
+        assignments: assignments.filter((a) => a.remaining > 0),
+        substitutes: new Map(livSubstituteSeeds),
+      })
+    : null;
+
   // ── Round-robin main scheduling loop ────────────────────────────────────────
   // Each outer iteration places at most ONE hour per assignment, cycling through
   // all assignments before repeating. This prevents highly-constrained assignments
   // from monopolising teacher slots before later assignments have had a chance to
   // claim their few valid positions. The loop exits when no assignment makes
   // progress in a full cycle (either all placed or truly stuck).
-  let mainLoopProgress = true;
+  let mainLoopProgress = !plannedHours;
   while (mainLoopProgress) {
     mainLoopProgress = false;
 
@@ -1486,13 +1462,6 @@ function _runScheduler(
   }
   const subjectById = new Map(subjects.map((s) => [s.id, s]));
 
-  // Lessons that must sit at the start or end of the day. AGs with an exact day and
-  // slot are exempt: their position is given by the configuration.
-  const needsBoundary = (subject: Subject, gradeLevel: GradeLevel): boolean =>
-    isAgAssignment(subject, gradeLevel)
-      ? !(subject.allowed_days.length > 0 && subject.allowed_slots.length > 0)
-      : subject.must_be_boundary;
-
   // Counts free periods and boundary lessons that ended up inside the day.
   const countDayDefects = (cls: SchoolClass, lessons: { subject: Subject; slot: number }[]): number => {
     if (lessons.length === 0) return 0;
@@ -1596,9 +1565,12 @@ function _runScheduler(
       else tState.minorHours++;
     }
     tState.busySlots.add(rSk);
+    // Lessons of one class at the same time (e.g. Religion | Philosophie) fill one slot
+    if (!targetState.slots.has(rSk)) {
+      targetState.slotsPerDay.set(rDay, (targetState.slotsPerDay.get(rDay) ?? 0) + 1);
+    }
     targetState.slots.add(rSk);
-    targetState.slotsPerDay.set(rDay, (targetState.slotsPerDay.get(rDay) ?? 0) + 1);
-    if (!ag) {
+    if (!ag && !targetState.nonAgSlots.has(rSk)) {
       targetState.nonAgSlotsPerDay.set(rDay, (targetState.nonAgSlotsPerDay.get(rDay) ?? 0) + 1);
       targetState.nonAgSlots.add(rSk);
     }
@@ -1609,6 +1581,18 @@ function _runScheduler(
     if (!subjectGlobalSlots.has(subj.id)) subjectGlobalSlots.set(subj.id, new Set());
     subjectGlobalSlots.get(subj.id)!.add(rSk);
   };
+
+  // Take over the plan of the local search. Second teachers are attached further below,
+  // because the steps in between may still move lessons.
+  const plannedCompanions: PlannedCompanion[] = [];
+  for (const hour of plannedHours ?? []) {
+    const { cls, subject, fixedTeacherId } = hour.assignment;
+    const teacher = teacherStates.get(hour.teacherId)!.teacher;
+    repairRecord(cls, classStates.get(cls.id)!, subject, teacher, hour.day, hour.slot, hour.countsTeacherHour);
+    hour.assignment.remaining--;
+    if (fixedTeacherId === undefined) classSubjectTeacher.set(`${cls.id}-${subject.id}`, teacher.id);
+    if (hour.second) plannedCompanions.push({ entry: entries[entries.length - 1], ...hour.second });
+  }
 
   for (let repairRound = 0; repairRound < 10; repairRound++) {
     let anyProgress = false;
@@ -2433,7 +2417,7 @@ function _runScheduler(
   // MUST run before generic double staffing so they can claim mentor capacity and
   // LiV slots first; _assignDoubleStaffing skips entries that are already staffed.
   const warningsBeforeLiv = warnings.length;
-  _assignLivAttachments(entries, allTeachers, subjects, teacherStates, warnings);
+  _assignLivAttachments(entries, allTeachers, subjects, teacherStates, warnings, plannedCompanions);
   penalty += (warnings.length - warningsBeforeLiv) * PENALTY.liv;
 
   // Try to assign double staffing for remaining teacher capacity
@@ -2467,6 +2451,7 @@ function _assignLivAttachments(
   subjects: Subject[],
   teacherStates: Map<number, TeacherState>,
   warnings: string[],
+  planned: PlannedCompanion[],
 ) {
   const livTeachers = allTeachers.filter((t) => t.is_liv);
   const livIds = new Set(livTeachers.map((t) => t.id));
@@ -2474,7 +2459,7 @@ function _assignLivAttachments(
   const attach = (
     entry: Omit<TimetableEntry, "id" | "timetable_id">,
     second: Teacher,
-    kind: "eu_mentor" | "anleitung" | "hospitation",
+    kind: DoubleStaffKind,
   ) => {
     const ts = teacherStates.get(second.id)!;
     entry.is_double_staffed = true;
@@ -2486,6 +2471,19 @@ function _assignLivAttachments(
     ts.doubleHours++;
     ts.busySlots.add(slotKey(entry.day, entry.slot));
   };
+
+  // Companions planned by the local search come first, as long as they still fit
+  for (const { entry, teacherId, kind } of planned) {
+    const state = teacherStates.get(teacherId)!;
+    if (
+      state.assignedHours < effectiveHours(state.teacher) &&
+      isTeacherAvailableOnDay(state.teacher, entry.day) &&
+      isTeacherAvailableAtSlot(state.teacher, entry.slot) &&
+      !state.busySlots.has(slotKey(entry.day, entry.slot))
+    ) {
+      attach(entry, state.teacher, kind);
+    }
+  }
 
   for (const liv of livTeachers) {
     const livState = teacherStates.get(liv.id)!;
@@ -2501,6 +2499,13 @@ function _assignLivAttachments(
         continue;
       }
       const mentorState = teacherStates.get(mentor.id)!;
+      const countAttached = (kind: DoubleStaffKind) =>
+        entries.filter(
+          (e) => e.subject_id === cfg.subject_id && e.second_teacher_id === liv.id && e.second_teacher_kind === kind,
+        ).length;
+      const hasMentorHour = entries.some(
+        (e) => e.subject_id === cfg.subject_id && e.teacher_id === liv.id && e.second_teacher_kind === "eu_mentor",
+      );
 
       // ── 1. Mandatory mentor-accompanied EU hour ─────────────────────────────
       const euEntries = entries.filter(
@@ -2519,16 +2524,16 @@ function _assignLivAttachments(
             teacherSlotGapScore(mentorState, a.day, a.slot) -
             teacherSlotGapScore(mentorState, b.day, b.slot),
         )[0];
-      if (mentorTarget) {
+      if (!hasMentorHour && mentorTarget) {
         attach(mentorTarget, mentor, "eu_mentor");
-      } else {
+      } else if (!hasMentorHour) {
         warnings.push(
           `LiV "${liv.abbreviation}", Fach "${subj.name}": begleitete EU-Stunde mit Ausbildungslehrkraft "${mentor.abbreviation}" konnte nicht eingeplant werden.`,
         );
       }
 
       // ── 2. Unterricht unter Anleitung (mentor's lessons, any class) ─────────
-      let anleitungBudget = cfg.anleitung_hours;
+      let anleitungBudget = cfg.anleitung_hours - countAttached("anleitung");
       if (anleitungBudget > 0) {
         const candidates = entries
           .filter(
@@ -2557,7 +2562,7 @@ function _assignLivAttachments(
       }
 
       // ── 3. Hospitation (any regular teacher's lessons in the subject) ───────
-      let hospitationBudget = cfg.hospitation_hours;
+      let hospitationBudget = cfg.hospitation_hours - countAttached("hospitation");
       if (hospitationBudget > 0) {
         const candidates = entries
           .filter(

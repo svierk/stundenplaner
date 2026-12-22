@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { generateTimetable } from "./scheduler";
-import type { Teacher, SchoolClass, Subject, GradeLevelConfig, AllowedSubjectEntry, LivSubjectConfig } from "@/types";
+import type { Weekday, Teacher, SchoolClass, Subject, GradeLevelConfig, AllowedSubjectEntry, LivSubjectConfig } from "@/types";
 
 const defaultGradeLevelConfigs: GradeLevelConfig[] = [
   { grade_level: 1, min_hours_per_day: 4, max_hours_per_day: 6 },
@@ -689,7 +689,7 @@ describe("LiV (Lehrkraft im Vorbereitungsdienst)", () => {
 
 describe("rule compliance after repair and backtracking", () => {
   // Three classes share one Sport teacher and a nearly full week, so the repair and
-  // backtracking phases have to move lessons around.
+  // backtracking phases have to move lessons around. The local search is switched off.
   const tightSetup = () => {
     const subjects = [
       makeSubject(1, "Deutsch"),
@@ -751,7 +751,7 @@ describe("rule compliance after repair and backtracking", () => {
   it("never breaks parallel, repetition or double-period rules", () => {
     const { subjects, classes, teachers } = tightSetup();
     for (let run = 0; run < 100; run++) {
-      const { entries } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 1);
+      const { entries } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 1, 0);
       const found = findViolations(entries);
       expect(found.parallel).toBe(0);
       expect(found.triple).toBe(0);
@@ -762,7 +762,7 @@ describe("rule compliance after repair and backtracking", () => {
   it("reports free periods and misplaced boundary lessons it could not avoid", () => {
     const { subjects, classes, teachers } = tightSetup();
     for (let run = 0; run < 100; run++) {
-      const { entries, warnings } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 1);
+      const { entries, warnings } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 1, 0);
       const found = findViolations(entries);
       expect(warnings.filter((w) => w.includes("Freistunde")).length).toBe(found.gap);
       expect(warnings.filter((w) => w.includes("Randstunde")).length).toBe(found.boundary);
@@ -773,7 +773,7 @@ describe("rule compliance after repair and backtracking", () => {
     const { subjects, classes, teachers } = tightSetup();
     subjects[1].grade_configs[0].hours_per_week = 9;
     for (let run = 0; run < 20; run++) {
-      const { entries, warnings } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 40);
+      const { entries, warnings } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 40, 0);
       for (const { id } of classes) {
         for (const day of [1, 2, 3, 4, 5]) {
           const slots = new Set(entries.filter((e) => e.class_id === id && e.day === day).map((e) => e.slot));
@@ -823,5 +823,98 @@ describe("double staffing", () => {
     const lms = entries.filter((e) => e.subject_id === 2);
     expect(lms.length).toBe(4);
     expect(lms.every((e) => e.second_teacher_id === lms[0].second_teacher_id)).toBe(true);
+  });
+});
+
+describe("local search", () => {
+  // Four classes with a full week. Religion and Philosophie need two teachers at the edge of
+  // the same day, LMS runs in two classes at once together with their Deutsch lessons, and
+  // the mentor of the LiV has exactly the hours needed.
+  const setup = () => {
+    const names = ["Deutsch", "Mathe", "Sport", "Religion", "Philosophie", "LMS", "Kunst"];
+    const hours = [6, 6, 3, 2, 2, 2, 5];
+    const subjects = names.map((name, i) => makeSubject(i + 1, name));
+    subjects.forEach((s, i) => (s.grade_configs[0].hours_per_week = hours[i]));
+    const [deutsch, , sport, religion, philosophie, lms] = subjects;
+    sport.no_parallel_classes = true;
+    sport.no_repeat_per_day = true;
+    religion.must_be_boundary = true;
+    religion.parallel_partner_subject_ids = [5];
+    philosophie.must_be_boundary = true;
+    philosophie.parallel_partner_subject_ids = [4];
+    lms.coupled_class_ids = [1, 2];
+    lms.excluded_class_ids = [3, 4];
+    lms.no_repeat_per_day = true;
+    lms.parallel_partner_subject_ids = [1];
+    deutsch.parallel_partner_subject_ids = [6];
+    const classes = [1, 2, 3, 4].map((id) => ({ ...makeClass(id), name: `1${"abcd"[id - 1]}` }));
+
+    const teacher = (id: number, allowed: number[], hoursPerWeek: number, freeDays: Weekday[] = []): Teacher => ({
+      ...makeTeacher(id, allowed),
+      forbidden_subject_ids: subjects.map((s) => s.id).filter((s) => !allowed.includes(s)),
+      hours_per_week: hoursPerWeek,
+      has_free_day: freeDays.length > 0,
+      free_days: freeDays,
+    });
+    const teachers = [
+      teacher(1, [1], 15), // mentor: 2 classes Deutsch, the rest of 1c and one accompanied hour
+      teacher(2, [1, 7], 16, [5]),
+      teacher(3, [2], 24),
+      teacher(4, [3, 7], 22),
+      teacher(5, [4], 8, [1]),
+      teacher(6, [5, 6], 10, [3]),
+      teacher(7, [7], 10),
+    ];
+    const liv = makeLivTeacher(10, [
+      {
+        subject_id: 1,
+        mentor_teacher_id: 1,
+        substitute_teacher_id: 1,
+        eu_hours: 4,
+        hospitation_hours: 1,
+        anleitung_hours: 1,
+        eu_class_ids: [3],
+      },
+    ], 6);
+    return { teachers: [...teachers, liv], classes, subjects };
+  };
+
+  it("fulfils a tight configuration without warnings", { timeout: 30000 }, () => {
+    const { teachers, classes, subjects } = setup();
+    const { entries, warnings } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 0, 2);
+    expect(warnings).toEqual([]);
+
+    const at = (e: { day: number; slot: number }) => `${e.day}-${e.slot}`;
+    const slotsOf = (classId: number, subjectId: number) =>
+      entries.filter((e) => e.class_id === classId && e.subject_id === subjectId).map(at).sort();
+    for (const cls of classes) {
+      expect(slotsOf(cls.id, 4)).toEqual(slotsOf(cls.id, 5));
+      for (const subject of subjects) {
+        const expected = subject.excluded_class_ids.includes(cls.id) ? 0 : subject.grade_configs[0].hours_per_week;
+        expect(slotsOf(cls.id, subject.id).length).toBe(expected);
+      }
+    }
+    expect(slotsOf(1, 6)).toEqual(slotsOf(2, 6));
+    for (const classId of [1, 2]) expect(slotsOf(classId, 1)).toEqual(expect.arrayContaining(slotsOf(classId, 6)));
+
+    // Nobody is in two places at once, works on a free day or exceeds their hours
+    for (const teacher of teachers) {
+      const own = entries.filter((e) => e.teacher_id === teacher.id || e.second_teacher_id === teacher.id);
+      const lessons = new Set(own.map((e) => `${at(e)}-${e.subject_id === 6 ? "group" : e.class_id}`));
+      expect(new Set(own.map(at)).size).toBe(lessons.size);
+      expect(lessons.size).toBeLessThanOrEqual(teacher.hours_per_week);
+      expect(own.some((e) => teacher.free_days.includes(e.day))).toBe(false);
+    }
+    const kinds = entries.map((e) => e.second_teacher_kind).filter((k) => k && k !== "normal");
+    expect(kinds.sort()).toEqual(["anleitung", "eu_mentor", "hospitation"]);
+  });
+
+  it("reports hours that nobody can teach and still places the rest", { timeout: 30000 }, () => {
+    const { teachers, classes, subjects } = setup();
+    teachers[4].hours_per_week = 7; // one hour of Religion too few
+    const { entries, warnings } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 0, 1);
+    expect(entries.filter((e) => e.subject_id === 4).length).toBeLessThan(8);
+    expect(warnings.some((w) => w.includes('"Religion"'))).toBe(true);
+    expect(entries.filter((e) => e.subject_id === 2).length).toBe(24);
   });
 });
