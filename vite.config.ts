@@ -18,9 +18,15 @@ export default defineConfig(async () => ({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          vendor: ["react", "react-dom", "react-router-dom"],
-          xlsx: ["xlsx"],
+        manualChunks(id) {
+          if (
+            /\/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(id)
+          ) {
+            return "vendor";
+          }
+          if (id.includes("/node_modules/xlsx/")) {
+            return "xlsx";
+          }
         },
       },
     },
