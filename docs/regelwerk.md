@@ -1,0 +1,101 @@
+# Regelwerk
+
+Nach diesen Regeln erstellt die App den Stundenplan. Fächer, Klassen und Lehrkräfte werden in der App gepflegt. Die Angaben unter „Aktuelle Konfiguration" geben den Stand vom 22.12.2026 wieder und ändern sich nicht automatisch mit.
+
+## Allgemeine Regeln
+
+### Klassen
+
+- Für jede Klassenstufe gilt eine Mindest- und eine Höchstzahl an Stunden pro Tag. AGs zählen nicht zur Mindestzahl, aber zur Höchstzahl.
+- Klassen haben keine Freistunden, außer es ist für die Klasse ausdrücklich erlaubt.
+
+### Fächer
+
+- Ein Fach liegt höchstens zweimal direkt hintereinander.
+- Je Fach lässt sich zusätzlich festlegen:
+  - erlaubte Wochentage und Stunden
+  - keine Doppelstunden
+  - nicht mehrfach am selben Tag
+  - nur in einer Randstunde, also am Anfang oder Ende des Schultags
+  - nicht gleichzeitig in mehreren Klassen oder nicht gleichzeitig mit bestimmten anderen Fächern
+  - gleichzeitig mit einem Partnerfach
+  - gemeinsamer Unterricht mehrerer Klassen
+  - Doppelbesetzung nur nachrangig
+- AGs liegen in einer Randstunde, außer Tag und Stunde sind fest vorgegeben.
+
+### Lehrkräfte
+
+- Wochenstunden (abzüglich Zusatzaufgaben), freie Tage, gesperrte Stunden und nicht erlaubte Fächer werden immer eingehalten.
+- Für jedes Fach einer Klasse wird in dieser Reihenfolge gesucht:
+  1. Lehrkräfte, die für das Fach in dieser Klasse vorgesehen sind
+  2. Lehrkräfte, die das Fach allgemein unterrichten
+  3. als Notlösung alle, denen das Fach nicht verboten ist
+- Freistunden der Lehrkräfte werden möglichst vermieden und Hauptfächer möglichst gleichmäßig verteilt.
+
+### Doppelbesetzung
+
+- Hat eine Lehrkraft nach der Planung noch Stunden übrig, wird sie als zweite Lehrkraft eingesetzt, sofern sie verfügbar ist und das Fach unterrichten darf.
+- Zuerst kommen alle Fächer ohne Einschränkung an die Reihe.
+- Fächer mit „Doppelbesetzung nur nachrangig" werden erst doppelt besetzt, wenn die übrigen Stunden der Lehrkraft in keinem anderen Fach mehr unterzubringen sind.
+
+### Lehrkräfte im Vorbereitungsdienst (LiV)
+
+- LiV unterrichten eigenverantwortlich nur ihre Ausbildungsfächer in den festgelegten Klassen.
+- Je Ausbildungsfach begleitet die Ausbildungslehrkraft eine dieser Stunden.
+- Dazu kommen Hospitationen und Unterricht unter Anleitung im eingestellten Umfang.
+- Diese Stunden werden vor den übrigen Doppelbesetzungen vergeben.
+
+## Wenn nicht alles gleichzeitig möglich ist
+
+Die App berechnet bis zu 1000 Varianten und wählt die beste. Was sie nicht einhalten kann, steht als Warnung am Stundenplan. Am schwersten wiegen:
+
+1. nicht eingeplante Stunden, verletzte Klassen- und Fachregeln sowie zu kurze Schultage (je fehlender Stunde)
+2. fehlende LiV-Stunden
+3. Partnerfächer, die nicht gleichzeitig liegen
+
+Nicht gemeldet wird, wenn ein gemeinsam unterrichtetes Fach wie LMS nicht gleichzeitig mit seinem Partnerfach liegt.
+
+## Aktuelle Konfiguration
+
+### Stundentafel (Wochenstunden)
+
+| Fach | Klasse 1 | Klasse 2 | Klasse 3 | Klasse 4 |
+|---|---|---|---|---|
+| Deutsch | 7 | 7 | 6 | 6 |
+| Mathe | 6 | 6 | 6 | 6 |
+| SU | 2 | 2 | 5 | 5 |
+| Sport | 2 | 2 | 2 | 2 |
+| Kunst | 2 | 2 | 2 | 2 |
+| Musik | 1 | 1 | 1 | 1 |
+| SozTr | 1 | 1 | 1 | 1 |
+| Religion | 1 | 1 | 1 | 1 |
+| Philosophie | 1 | 1 | 1 | 1 |
+| Kath. Religion | 1 | 1 | 1 | 1 |
+| Englisch | 1 (AG) | 1 (AG) | 2 | 2 |
+| Medien | 1 | – | – | – |
+| Frührad | 1 | – | – | – |
+| LMS | 2 | – | – | – |
+| EngProfi | – | – | – | 1 (AG) |
+| FrAG | – | – | – | 1 (AG) |
+
+### Stunden pro Tag
+
+| Klassenstufe | Mindestens | Höchstens |
+|---|---|---|
+| 1 und 2 | 4 | 5 |
+| 3 und 4 | 5 | 6 |
+
+### Regeln einzelner Fächer
+
+| Fach | Regel |
+|---|---|
+| Sport | höchstens einmal am Tag, nicht in der 3. Stunde, nie in zwei Klassen gleichzeitig, nie gleichzeitig mit Frührad |
+| Frührad | nie in zwei Klassen gleichzeitig, gleichzeitig mit Medien |
+| Englisch | höchstens einmal am Tag |
+| LMS | höchstens einmal am Tag, 1a, 1b und 1c gemeinsam, möglichst gleichzeitig mit Deutsch |
+| Religion, Philosophie | Randstunde, gleichzeitig miteinander |
+| Kath. Religion | Donnerstag, 1. Stunde, alle Klassen gemeinsam außer 2a, 3a und 4a |
+| EngProfi | Randstunde, 4a, 4b und 4c gemeinsam |
+| FrAG | Freitag, 6. Stunde, 4a, 4b und 4c gemeinsam |
+
+Doppelbesetzung nur nachrangig: Religion, Philosophie, Kath. Religion, LMS, EngProfi und FrAG.

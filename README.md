@@ -10,7 +10,7 @@ Eine Desktop-Anwendung zur automatischen Erstellung von Wochenstundenplänen fü
 
 ## Funktionen
 
-- **Fachverwaltung** – Fächer mit Kategorie (Hauptfach, Nebenfach, AG), klassenstufenspezifischen Wochenstunden, erlaubten Wochentagen und Stundenbeschränkungen konfigurieren; Einschränkungen wie Keine Doppelstunden, Keine Doppelbesetzung und Kein Parallelunterricht festlegen
+- **Fachverwaltung** – Fächer mit Kategorie (Hauptfach, Nebenfach, AG), klassenstufenspezifischen Wochenstunden, erlaubten Wochentagen und Stundenbeschränkungen konfigurieren; Einschränkungen wie Keine Doppelstunden, nachrangige Doppelbesetzung und Kein Parallelunterricht festlegen
 - **Lehrkräfteverwaltung** – Lehrkraftprofile mit erlaubten Fächern (inkl. optionaler Klasseneinschränkung), nicht erlaubten Fächern, Wochenstunden, Zusatzaufgaben, freien Tagen, freien Stunden und Klassenleitungszuweisungen pflegen
 - **Klassenverwaltung** – Klassen mit Klassenstufe und Freistunden-Option anlegen; Min./Max.-Stunden pro Tag klassenstufenübergreifend konfigurieren
 - **Automatische Stundenplanerstellung** – Constraint-basierter Algorithmus, der alle konfigurierten Regeln berücksichtigt:
@@ -19,8 +19,9 @@ Eine Desktop-Anwendung zur automatischen Erstellung von Wochenstundenplänen fü
   - Min./Max.-Stunden pro Tag und Klasse
   - Fach-Wochentag- und Stundenbeschränkungen
   - Keine Doppelstunden und kein Parallelunterricht (auch fächerübergreifend)
-  - Optionale Doppelbesetzung bei verfügbarer Lehrkraftkapazität (ausschließbar pro Fach)
+  - Doppelbesetzung aus der Restkapazität der Lehrkräfte (pro Fach als nachrangig einstellbar)
   - Minimierung von Freistunden im Klassenprogramm
+  - Alle Regeln im Detail: [Regelwerk](docs/regelwerk.md)
 - **Excel-Export** – Klassenweise Stundenplandateien sowie Lehrkraftübersicht und individuelle Lehrkraftpläne
 - **Datenbankimport/-export** – Vollständige SQLite-Datenbanksicherung und -wiederherstellung
 
@@ -113,6 +114,8 @@ stundenplaner/
 │   ├── stores/                   # Zustand-Stores
 │   ├── types/                    # TypeScript-Typen & Konstanten
 │   └── utils/                    # Planungsalgorithmus & Excel-Export
+├── docs/
+│   └── regelwerk.md              # Planungsregeln und aktuelle Konfiguration
 ├── src-tauri/                    # Rust/Tauri-Backend
 │   ├── src/
 │   │   ├── lib.rs                # Tauri-App-Setup & Plugin-Registrierung
