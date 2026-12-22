@@ -686,3 +686,86 @@ describe("LiV (Lehrkraft im Vorbereitungsdienst)", () => {
     }
   });
 });
+
+describe("rule compliance after repair and backtracking", () => {
+  // Three classes share one Sport teacher and a nearly full week, so the repair and
+  // backtracking phases have to move lessons around.
+  const tightSetup = () => {
+    const subjects = [
+      makeSubject(1, "Deutsch"),
+      makeSubject(2, "Mathe"),
+      makeSubject(3, "Sport"),
+      makeSubject(4, "Medien"),
+      makeSubject(5, "Frührad"),
+      makeSubject(6, "Religion"),
+    ];
+    const hours = [7, 7, 3, 1, 1, 2];
+    subjects.forEach((s, i) => s.grade_configs.forEach((g) => (g.hours_per_week = hours[i])));
+    subjects[2].no_parallel_classes = true;
+    subjects[2].no_repeat_per_day = true;
+    subjects[2].no_parallel_subject_ids = [5];
+    subjects[3].parallel_partner_subject_ids = [5];
+    subjects[4].parallel_partner_subject_ids = [4];
+    subjects[5].must_be_boundary = true;
+    const classes = [1, 2, 3].map((id) => ({ ...makeClass(id), name: `1${"abc"[id - 1]}` }));
+    const teachers = [
+      makeTeacher(1, [1, 6]),
+      makeTeacher(2, [2, 3]),
+      makeTeacher(3, [1, 2, 4]),
+      makeTeacher(4, [2, 5, 6]),
+      makeTeacher(5, [3, 1]),
+    ];
+    teachers[1].has_free_day = true;
+    teachers[1].free_days = [3];
+    teachers[4].has_free_day = true;
+    teachers[4].free_days = [1, 5];
+    return { subjects, classes, teachers };
+  };
+
+  // Independent check of the finished plan, deliberately not sharing scheduler code.
+  const findViolations = (entries: ReturnType<typeof generateTimetable>["entries"]) => {
+    const found = { parallel: 0, triple: 0, repeat: 0, gap: 0, boundary: 0 };
+    for (const a of entries) {
+      for (const b of entries) {
+        if (a === b || a.day !== b.day || a.slot !== b.slot || a.subject_id !== 3) continue;
+        if (b.subject_id === 3 || b.subject_id === 5) found.parallel++;
+      }
+    }
+    for (const classId of [1, 2, 3]) {
+      for (const day of [1, 2, 3, 4, 5]) {
+        const lessons = entries.filter((e) => e.class_id === classId && e.day === day);
+        if (lessons.length === 0) continue;
+        const slots = [...new Set(lessons.map((e) => e.slot))].sort((x, y) => x - y);
+        if (slots[slots.length - 1] - slots[0] + 1 !== slots.length) found.gap++;
+        for (const subjectId of [1, 2, 3, 4, 5, 6]) {
+          const own = new Set(lessons.filter((e) => e.subject_id === subjectId).map((e) => e.slot));
+          if ([...own].some((s) => own.has(s + 1) && own.has(s + 2))) found.triple++;
+          if (subjectId === 3 && own.size > 1) found.repeat++;
+          if (subjectId === 6 && [...own].some((s) => s !== slots[0] && s !== slots[slots.length - 1])) found.boundary++;
+        }
+      }
+    }
+    return found;
+  };
+
+  it("never breaks parallel, repetition or double-period rules", () => {
+    const { subjects, classes, teachers } = tightSetup();
+    for (let run = 0; run < 100; run++) {
+      const { entries } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 1);
+      const found = findViolations(entries);
+      expect(found.parallel).toBe(0);
+      expect(found.triple).toBe(0);
+      expect(found.repeat).toBe(0);
+    }
+  });
+
+  it("reports free periods and misplaced boundary lessons it could not avoid", () => {
+    const { subjects, classes, teachers } = tightSetup();
+    for (let run = 0; run < 100; run++) {
+      const { entries, warnings } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 1);
+      const found = findViolations(entries);
+      expect(warnings.filter((w) => w.includes("Freistunde")).length).toBe(found.gap);
+      expect(warnings.filter((w) => w.includes("Randstunde")).length).toBe(found.boundary);
+    }
+  });
+});

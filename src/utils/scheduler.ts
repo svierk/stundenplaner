@@ -179,24 +179,34 @@ export function generateTimetable(
   classes: SchoolClass[],
   subjects: Subject[],
   gradeLevelConfigs: GradeLevelConfig[],
+  maxAttempts = 1000,
 ): SchedulerResult {
-  // Run up to 1000 times with different random orderings; keep the best result.
-  let best: SchedulerResult | null = null;
-  for (let attempt = 0; attempt < 1000; attempt++) {
-    const result = _runScheduler(teachers, classes, subjects, gradeLevelConfigs);
-    if (!best || result.warnings.length < best.warnings.length) best = result;
-    if (best.warnings.length === 0) break;
+  // Try many different random orderings; keep the result with the lowest penalty.
+  let best: { result: SchedulerResult; penalty: number } | null = null;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const candidate = _runScheduler(teachers, classes, subjects, gradeLevelConfigs);
+    if (!best || candidate.penalty < best.penalty) best = candidate;
+    if (best.penalty === 0) break;
   }
-  return best!;
+  return best!.result;
 }
+
+// How much a problem counts when comparing attempts. A missing lesson or a broken rule
+// must never be traded for a merely less convenient plan.
+const PENALTY = { unplacedHour: 10, brokenRule: 10, belowDayMinimum: 5, liv: 3, notParallel: 1 };
 
 function _runScheduler(
   allTeachers: Teacher[],
   classes: SchoolClass[],
   subjects: Subject[],
   gradeLevelConfigs: GradeLevelConfig[],
-): SchedulerResult {
+): { result: SchedulerResult; penalty: number } {
   const warnings: string[] = [];
+  let penalty = 0;
+  const warn = (message: string, cost: number) => {
+    warnings.push(message);
+    penalty += cost;
+  };
   const entries: Omit<TimetableEntry, "id" | "timetable_id">[] = [];
 
   // LiVs (Lehrkräfte im Vorbereitungsdienst) are excluded from all regular teacher
@@ -225,6 +235,14 @@ function _runScheduler(
       mutualExclusions.get(otherId)!.add(subject.id);
     }
   }
+
+  // True if a parallel restriction (same subject in another class, or a mutually
+  // exclusive subject) forbids placing `subject` at the given slot.
+  const isParallelRestricted = (subject: Subject, sk: string): boolean => {
+    if (subject.no_parallel_classes && subjectGlobalSlots.get(subject.id)?.has(sk)) return true;
+    const excluded = mutualExclusions.get(subject.id);
+    return !!excluded && [...excluded].some((id) => subjectGlobalSlots.get(id)?.has(sk));
+  };
 
   const maxHoursPerDayByGrade = new Map(
     gradeLevelConfigs.map((c) => [c.grade_level, c.max_hours_per_day]),
@@ -1001,6 +1019,7 @@ function _runScheduler(
             for (const pId of partnerIds) {
               const pSubj = subjects.find((s) => s.id === pId);
               if (!pSubj || pSubj.coupled_class_ids.length === 0) continue; // uncoupled → Phase 2
+              if (isParallelRestricted(pSubj, sk)) continue;
 
               const pGroupIds = pSubj.coupled_class_ids.filter((id) => !pSubj.excluded_class_ids.includes(id));
               // All of the coupled partner's classes must be free at sk
@@ -1067,6 +1086,7 @@ function _runScheduler(
                 (a) => a.cls.id === targetClsId && a.subject.id === pId && a.remaining > 0,
               );
               if (pAssList.length === 0) continue; // already placed
+              if (pSubj && isParallelRestricted(pSubj, sk)) return null;
               // Prefer the LiV when a fixed EU assignment of this partner still has
               // remaining hours (LiV EU split); those may only be taught by the LiV.
               let pt: Teacher | undefined;
@@ -1436,8 +1456,9 @@ function _runScheduler(
         }
       }
       const reason = diagnoseFailure(assignment);
-      warnings.push(
+      warn(
         `Klasse "${cls.name}", Fach "${subject.name}": ${assignment.remaining} Stunde(n) nicht einplanbar. ${reason}`,
+        PENALTY.unplacedHour * assignment.remaining,
       );
     }
   };
@@ -1447,35 +1468,84 @@ function _runScheduler(
   // blocking entry (the teacher's existing lesson at that slot) to another location.
   // Runs up to 5 rounds or until no further progress can be made.
 
-  // Returns true if removing `slot` from `day` and adding `toSlot` on `toDay` for
-  // the given class both preserve the no-free-periods consecutive block invariant.
-  const repairMoveOk = (
-    blockClassState: ClassState,
-    blockCls: SchoolClass,
-    fromDay: Weekday, fromSlot: number,
-    toDay: Weekday, toSlot: number,
-  ): boolean => {
-    if (blockCls.allow_free_periods) return true;
-    const consecutive = (nums: number[]) => {
-      if (nums.length <= 1) return true;
-      const s = [...nums].sort((a, b) => a - b);
-      return s.every((v, i) => i === 0 || v === s[i - 1] + 1);
-    };
-    // After removal from fromDay
-    const afterRemoval: number[] = [];
-    for (const key of blockClassState.slots) {
-      const [d, s] = key.split("-").map(Number);
-      if (d === fromDay && s !== fromSlot) afterRemoval.push(s);
+  type DraftEntry = Omit<TimetableEntry, "id" | "timetable_id">;
+  interface PlannedLesson {
+    cls: SchoolClass;
+    subject: Subject;
+    day: Weekday;
+    slot: number;
+  }
+  const subjectById = new Map(subjects.map((s) => [s.id, s]));
+
+  // Lessons that must sit at the start or end of the day. AGs with an exact day and
+  // slot are exempt: their position is given by the configuration.
+  const needsBoundary = (subject: Subject, gradeLevel: GradeLevel): boolean =>
+    isAgAssignment(subject, gradeLevel)
+      ? !(subject.allowed_days.length > 0 && subject.allowed_slots.length > 0)
+      : subject.must_be_boundary;
+
+  // Counts free periods and boundary lessons that ended up inside the day.
+  const countDayDefects = (cls: SchoolClass, lessons: { subject: Subject; slot: number }[]): number => {
+    if (lessons.length === 0) return 0;
+    const slots = new Set(lessons.map((l) => l.slot));
+    const first = Math.min(...slots);
+    const last = Math.max(...slots);
+    const gaps = cls.allow_free_periods ? 0 : last - first + 1 - slots.size;
+    const interior = lessons.filter(
+      (l) => l.slot !== first && l.slot !== last && needsBoundary(l.subject, cls.grade_level),
+    ).length;
+    return gaps + interior;
+  };
+
+  const lessonsClash = (a: PlannedLesson, subjectId: number, classId: number): boolean =>
+    (a.subject.no_parallel_classes && subjectId === a.subject.id && classId !== a.cls.id) ||
+    !!mutualExclusions.get(a.subject.id)?.has(subjectId);
+
+  // Single source of truth for every change made after the main loop: returns true if
+  // taking `removed` out and putting `added` in keeps all subject and class rules.
+  // Existing defects are tolerated, but no change may add a new one.
+  const changeKeepsRules = (removed: DraftEntry[], added: PlannedLesson[]): boolean => {
+    for (const a of added) {
+      const gradeMax = maxHoursPerDayByGrade.get(a.cls.grade_level) ?? 6;
+      if (!getSubjectAllowedDays(a.subject).includes(a.day)) return false;
+      if (!getSubjectAllowedSlots(a.subject, gradeMax).includes(a.slot)) return false;
+      for (const e of entries) {
+        if (e.day !== a.day || e.slot !== a.slot || removed.includes(e)) continue;
+        if (lessonsClash(a, e.subject_id, e.class_id)) return false;
+      }
+      for (const o of added) {
+        if (o === a || o.day !== a.day || o.slot !== a.slot) continue;
+        if (lessonsClash(a, o.subject.id, o.cls.id)) return false;
+      }
     }
-    if (!consecutive(afterRemoval)) return false;
-    // After addition to toDay
-    const afterAdd: number[] = [];
-    for (const key of blockClassState.slots) {
-      const [d, s] = key.split("-").map(Number);
-      if (d === toDay) afterAdd.push(s);
+
+    const affected = new Set([
+      ...removed.map((e) => `${e.class_id}-${e.day}`),
+      ...added.map((a) => `${a.cls.id}-${a.day}`),
+    ]);
+    let defectDelta = 0;
+    for (const key of affected) {
+      const [classId, day] = key.split("-").map(Number);
+      const cls = classStates.get(classId)!.cls;
+      const before: { subject: Subject; slot: number }[] = [];
+      const after: { subject: Subject; slot: number }[] = [];
+      for (const e of entries) {
+        if (e.class_id !== classId || e.day !== day) continue;
+        const lesson = { subject: subjectById.get(e.subject_id)!, slot: e.slot };
+        before.push(lesson);
+        if (!removed.includes(e)) after.push(lesson);
+      }
+      for (const a of added) {
+        if (a.cls.id !== classId || a.day !== day) continue;
+        const sameSubject = new Set(after.filter((l) => l.subject.id === a.subject.id).map((l) => l.slot));
+        if (a.subject.no_repeat_per_day && sameSubject.size > 0) return false;
+        if (wouldViolateDoublePeriodRule(sameSubject, a.slot, a.subject.no_double_periods)) return false;
+        after.push({ subject: a.subject, slot: a.slot });
+      }
+      if (new Set(after.map((l) => l.slot)).size > (maxHoursPerDayByGrade.get(cls.grade_level) ?? 6)) return false;
+      defectDelta += countDayDefects(cls, after) - countDayDefects(cls, before);
     }
-    afterAdd.push(toSlot);
-    return consecutive(afterAdd);
+    return defectDelta <= 0;
   };
 
   // An entry is co-located when another entry of the same class sits at the same
@@ -1539,6 +1609,9 @@ function _runScheduler(
       if (coupledFollowers.has(`${assignment.cls.id}-${assignment.subject.id}`)) continue;
 
       const { cls, subject } = assignment;
+      // Coupled groups need every class at once — placing only the leader class here
+      // would silently drop the lesson for the others.
+      if (subject.coupled_class_ids.length > 0) continue;
       const classState = classStates.get(cls.id)!;
       const gradeMaxSlot = maxHoursPerDayByGrade.get(cls.grade_level) ?? 6;
       const allowedDays = getSubjectAllowedDays(subject);
@@ -1582,25 +1655,15 @@ function _runScheduler(
             if (minS - 1 >= 1 && allowedSlots.includes(minS - 1)) targetSlots.push(minS - 1);
             if (maxS + 1 <= gradeMaxSlot && allowedSlots.includes(maxS + 1)) targetSlots.push(maxS + 1);
           }
-        } else if (!cls.allow_free_periods) {
-          let dayMin = Infinity;
-          for (const key of classState.slots) {
-            const [d, s] = key.split("-").map(Number);
-            if (d === targetDay) dayMin = Math.min(dayMin, s);
-          }
-          const effectiveStart = dayMin === Infinity ? 1 : dayMin;
-          const nextSlot = effectiveStart + totalDayCount;
-          if (nextSlot <= gradeMaxSlot && allowedSlots.includes(nextSlot)) targetSlots.push(nextSlot);
-          if (dayMin !== Infinity && dayMin - 1 >= 1 && allowedSlots.includes(dayMin - 1)) targetSlots.push(dayMin - 1);
         } else {
-          for (const s of allowedSlots) {
-            if (s <= gradeMaxSlot) targetSlots.push(s);
-          }
+          // changeKeepsRules rejects slots that would leave a free period
+          targetSlots.push(...allowedSlots);
         }
 
         for (const targetSlot of targetSlots) {
           if (placed) break;
           const targetSk = slotKey(targetDay, targetSlot);
+          const lesson: PlannedLesson = { cls, subject, day: targetDay, slot: targetSlot };
 
           // Case D: target slot is occupied by a different subject for this class.
           // Try to move that blocking class entry to an alternative slot, then place here.
@@ -1649,12 +1712,7 @@ function _runScheduler(
                 if ((classState.slotsPerDay.get(altDay) ?? 0) >= gradeMaxSlot) continue;
                 if (!isTeacherAvailableOnDay(dTeacher, altDay)) continue;
                 if (!isTeacherAvailableAtSlot(dTeacher, altSlot)) continue;
-                if (dSubj.no_repeat_per_day) {
-                  const altSdKey = `${dSubj.id}-${altDay}`;
-                  const onAlt = classState.subjectDaySlots.get(altSdKey) ?? new Set();
-                  if (onAlt.size > 0 && altDay !== (dBlock.day as Weekday)) continue;
-                }
-                if (!repairMoveOk(classState, cls, dBlock.day as Weekday, dBlock.slot, altDay, altSlot)) continue;
+                if (!changeKeepsRules([dBlock], [{ cls, subject: dSubj, day: altDay, slot: altSlot }, lesson])) continue;
                 // Also ensure uTeacher is free at targetSk after the move
                 if (uTeacher.id === dTeacher.id && altSk === targetSk) continue; // can't move to same spot we need
                 const uTs = teacherStates.get(uTeacher.id)!;
@@ -1711,11 +1769,13 @@ function _runScheduler(
               return true;
             });
 
+          const fitsDirectly = changeKeepsRules([], [lesson]);
+
           for (const repairTeacher of allEligible) {
             const rtState = teacherStates.get(repairTeacher.id)!;
 
             // Case A: teacher is free AND has capacity → direct placement
-            if (effectiveHours(repairTeacher) > rtState.assignedHours && !rtState.busySlots.has(targetSk)) {
+            if (fitsDirectly && effectiveHours(repairTeacher) > rtState.assignedHours && !rtState.busySlots.has(targetSk)) {
               repairRecord(cls, classState, subject, repairTeacher, targetDay, targetSlot, true);
               if (!isFixed) classSubjectTeacher.set(csKey, repairTeacher.id);
               assignment.remaining--;
@@ -1755,12 +1815,10 @@ function _runScheduler(
                   if ((blockClassState.slotsPerDay.get(altDay) ?? 0) >= blockGradeMax) continue;
                   if (!isTeacherAvailableOnDay(repairTeacher, altDay)) continue;
                   if (!isTeacherAvailableAtSlot(repairTeacher, altSlot)) continue;
-                  if (blockSubject.no_repeat_per_day) {
-                    const altSdKey = `${blockSubject.id}-${altDay}`;
-                    const existingOnAlt = blockClassState.subjectDaySlots.get(altSdKey) ?? new Set();
-                    if (existingOnAlt.size > 0 && altDay !== (block.day as Weekday)) continue;
-                  }
-                  if (!repairMoveOk(blockClassState, blockClass, block.day as Weekday, block.slot, altDay, altSlot)) continue;
+                  if (!changeKeepsRules([block], [
+                    { cls: blockClass, subject: blockSubject, day: altDay, slot: altSlot },
+                    lesson,
+                  ])) continue;
 
                   // Perform the move
                   const fromSk = slotKey(block.day as Weekday, block.slot);
@@ -1807,7 +1865,7 @@ function _runScheduler(
             // Case C: teacher is free at this slot but has hit their hours_per_week cap.
             // Try to free one capacity unit by reassigning one of their existing entries
             // to a different eligible teacher — leaving room to place the unplaced assignment.
-            if (!rtState.busySlots.has(targetSk) && effectiveHours(repairTeacher) <= rtState.assignedHours) {
+            if (fitsDirectly && !rtState.busySlots.has(targetSk) && effectiveHours(repairTeacher) <= rtState.assignedHours) {
               // Find an entry taught by repairTeacher that a different teacher could cover.
               let swapDone = false;
               for (let eIdx = 0; eIdx < entries.length; eIdx++) {
@@ -1915,12 +1973,7 @@ function _runScheduler(
         if ((eCs.slotsPerDay.get(altDay) ?? 0) >= eGMax) continue;
         if (!isTeacherAvailableOnDay(eT, altDay)) continue;
         if (!isTeacherAvailableAtSlot(eT, altSlot)) continue;
-        if (eSubj.no_repeat_per_day) {
-          const altSdk = `${eSubj.id}-${altDay}`;
-          const onAlt = eCs.subjectDaySlots.get(altSdk) ?? new Set();
-          if (onAlt.size > 0 && altDay !== (e.day as Weekday)) continue;
-        }
-        if (!repairMoveOk(eCs, eCls, e.day as Weekday, e.slot, altDay, altSlot)) continue;
+        if (!changeKeepsRules([e], [{ cls: eCls, subject: eSubj, day: altDay, slot: altSlot }])) continue;
 
         // Perform move
         const eIsAg = isAgAssignment(eSubj, eCls.grade_level);
@@ -1970,6 +2023,7 @@ function _runScheduler(
     if (coupledFollowers.has(`${assignment.cls.id}-${assignment.subject.id}`)) continue;
 
     const { cls: btCls, subject: btSubj } = assignment;
+    if (btSubj.coupled_class_ids.length > 0) continue; // see repair phase
     const btClassState = classStates.get(btCls.id)!;
     const btGradeMax = maxHoursPerDayByGrade.get(btCls.grade_level) ?? 6;
     const btGradeMin = minHoursPerDayByGrade.get(btCls.grade_level) ?? 4;
@@ -2015,6 +2069,7 @@ function _runScheduler(
       for (const btSlot of shuffle(btSlots)) {
         if (btPlaced) break;
         const btSk = slotKey(btDay, btSlot);
+        const btLesson: PlannedLesson = { cls: btCls, subject: btSubj, day: btDay, slot: btSlot };
 
         // Must have a free class slot
         if (btClassState.slots.has(btSk)) continue;
@@ -2034,6 +2089,7 @@ function _runScheduler(
           if (btPlaced) break;
           const btTs = teacherStates.get(btT.id)!;
           if (!btTs.busySlots.has(btSk)) {
+            if (!changeKeepsRules([], [btLesson])) continue;
             // Depth-0: teacher free → place directly (should have been caught by repair)
             repairRecord(btCls, btClassState, btSubj, btT, btDay, btSlot, true);
             if (!btIsFixed) classSubjectTeacher.set(btCsKey, btT.id);
@@ -2044,7 +2100,13 @@ function _runScheduler(
           // Depth-1: teacher busy → find their blocking entry and move it
           const d1Idx = entries.findIndex((e) => e.teacher_id === btT.id && e.day === btDay && e.slot === btSlot);
           if (d1Idx < 0) continue;
+          // Cheap rejection: the lesson must fit once its blocker is gone
+          if (!changeKeepsRules([entries[d1Idx]], [btLesson])) continue;
           const d1Undo = tryMoveEntryBt(d1Idx, btSk);
+          if (d1Undo && !changeKeepsRules([], [btLesson])) {
+            d1Undo();
+            continue;
+          }
           if (d1Undo) {
             repairRecord(btCls, btClassState, btSubj, btT, btDay, btSlot, true);
             if (!btIsFixed) classSubjectTeacher.set(btCsKey, btT.id);
@@ -2081,7 +2143,10 @@ function _runScheduler(
                 if (!d2Undo) continue;
                 // Now d1T is free at d2Sk — try to move d1Entry there
                 const d1UndoNow = tryMoveEntryBt(d1Idx, btSk);
-                if (d1UndoNow) {
+                if (d1UndoNow && !changeKeepsRules([], [btLesson])) {
+                  d1UndoNow();
+                  d2Undo();
+                } else if (d1UndoNow) {
                   repairRecord(btCls, btClassState, btSubj, btT, btDay, btSlot, true);
                   if (!btIsFixed) classSubjectTeacher.set(btCsKey, btT.id);
                   assignment.remaining--;
@@ -2145,9 +2210,80 @@ function _runScheduler(
     const gradeMin = minHoursPerDayByGrade.get(classState.cls.grade_level) ?? 4;
     for (const [day, nonAgCount] of classState.nonAgSlotsPerDay) {
       if (nonAgCount < gradeMin) {
-        warnings.push(
+        warn(
           `Klasse "${classState.cls.name}", ${dayNames[day]}: nur ${nonAgCount} Stunde(n) geplant — Minimum für Klassenstufe ${classState.cls.grade_level} ist ${gradeMin}.`,
+          PENALTY.belowDayMinimum,
         );
+      }
+    }
+  }
+
+  // Report every rule the finished plan still breaks, so nothing goes unnoticed and
+  // generateTimetable prefers attempts without violations.
+  const at = (day: number, slot: number) => `${dayNames[day]}, ${slot}. Stunde`;
+  const lessonsBySlot = new Map<string, DraftEntry[]>();
+  for (const e of entries) {
+    const sk = slotKey(e.day, e.slot);
+    if (!lessonsBySlot.has(sk)) lessonsBySlot.set(sk, []);
+    lessonsBySlot.get(sk)!.push(e);
+  }
+  for (const lessons of lessonsBySlot.values()) {
+    const { day, slot } = lessons[0];
+    for (const subject of subjects) {
+      const own = lessons.filter((e) => e.subject_id === subject.id);
+      if (own.length === 0) continue;
+      const groups = new Set(
+        own.map((e) => (subject.coupled_class_ids.includes(e.class_id) ? "group" : e.class_id)),
+      );
+      if (subject.no_parallel_classes && groups.size > 1) {
+        warn(`Fach "${subject.name}", ${at(day, slot)}: findet parallel in mehreren Klassen statt (${own.map((e) => e.class_name).join(", ")}).`, PENALTY.brokenRule);
+      }
+      for (const otherId of mutualExclusions.get(subject.id) ?? []) {
+        if (otherId < subject.id || !lessons.some((e) => e.subject_id === otherId)) continue;
+        warn(`Fächer "${subject.name}" und "${subjectById.get(otherId)?.name}", ${at(day, slot)}: dürfen nicht parallel stattfinden.`, PENALTY.brokenRule);
+      }
+    }
+  }
+  for (const { cls } of classStates.values()) {
+    const classLessons = entries.filter((e) => e.class_id === cls.id);
+    // Pairs with a coupled subject are best effort by design (see partner resolution)
+    for (const subject of subjects) {
+      if (subject.coupled_class_ids.length > 0) continue;
+      const slotsOf = (id: number) =>
+        classLessons.filter((e) => e.subject_id === id).map((e) => slotKey(e.day, e.slot));
+      for (const partnerId of subject.parallel_partner_subject_ids) {
+        const partner = subjectById.get(partnerId);
+        if (!partner || partner.id < subject.id || partner.coupled_class_ids.length > 0) continue;
+        const own = slotsOf(subject.id);
+        const other = slotsOf(partner.id);
+        const [fewer, more] = own.length <= other.length ? [own, other] : [other, own];
+        if (fewer.some((sk) => !more.includes(sk))) {
+          warn(`Klasse "${cls.name}", Fächer "${subject.name}" und "${partner.name}": konnten nicht parallel eingeplant werden.`, PENALTY.notParallel);
+        }
+      }
+    }
+    for (const day of [1, 2, 3, 4, 5] as Weekday[]) {
+      const dayLessons = classLessons.filter((e) => e.day === day);
+      if (dayLessons.length === 0) continue;
+      const slots = new Set(dayLessons.map((e) => e.slot));
+      const first = Math.min(...slots);
+      const last = Math.max(...slots);
+      if (!cls.allow_free_periods && last - first + 1 > slots.size) {
+        warn(`Klasse "${cls.name}", ${dayNames[day]}: Freistunde im Tagesablauf.`, PENALTY.brokenRule);
+      }
+      for (const subject of subjects) {
+        const own = [...new Set(dayLessons.filter((e) => e.subject_id === subject.id).map((e) => e.slot))];
+        if (own.length === 0) continue;
+        const has = (slot: number) => own.includes(slot);
+        if (own.some((s) => has(s + 1) && has(s + 2))) {
+          warn(`Klasse "${cls.name}", Fach "${subject.name}", ${dayNames[day]}: mehr als zwei Stunden hintereinander.`, PENALTY.brokenRule);
+        }
+        if (subject.no_repeat_per_day ? own.length > 1 : subject.no_double_periods && own.some((s) => has(s + 1))) {
+          warn(`Klasse "${cls.name}", Fach "${subject.name}", ${dayNames[day]}: mehrfach am selben Tag bzw. als Doppelstunde geplant.`, PENALTY.brokenRule);
+        }
+        if (needsBoundary(subject, cls.grade_level) && own.some((s) => s !== first && s !== last)) {
+          warn(`Klasse "${cls.name}", Fach "${subject.name}", ${dayNames[day]}: liegt nicht in einer Randstunde.`, PENALTY.brokenRule);
+        }
       }
     }
   }
@@ -2158,12 +2294,14 @@ function _runScheduler(
   // LiV attachments (mandatory mentor hour, Unterricht unter Anleitung, Hospitation)
   // MUST run before generic double staffing so they can claim mentor capacity and
   // LiV slots first; _assignDoubleStaffing skips entries that are already staffed.
+  const warningsBeforeLiv = warnings.length;
   _assignLivAttachments(entries, allTeachers, subjects, teacherStates, warnings);
+  penalty += (warnings.length - warningsBeforeLiv) * PENALTY.liv;
 
   // Try to assign double staffing for remaining teacher capacity
   _assignDoubleStaffing(entries, teachers, teacherStates, noDoubleStaffingIds, warnings);
 
-  return {
+  const result: SchedulerResult = {
     timetable: {
       name: "",
       generated_at: new Date().toISOString(),
@@ -2173,6 +2311,7 @@ function _runScheduler(
     entries,
     warnings,
   };
+  return { result, penalty };
 }
 
 // Attach LiV-specific second-teacher placements onto existing entries:
