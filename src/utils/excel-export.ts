@@ -1,8 +1,28 @@
 import * as XLSX from "xlsx";
-import type { Timetable, SchoolClass, Teacher, Weekday } from "@/types";
+import type { Timetable, SchoolClass, Teacher, TimetableEntry, Weekday } from "@/types";
 import { WEEKDAYS } from "@/types";
 
 const DAY_LABELS = WEEKDAYS.map((w) => w.label);
+
+// Marker suffix for the second teacher: (M) mentor-accompanied EU hour of a LiV,
+// (H) Hospitation, (A) Unterricht unter Anleitung, no suffix for regular double staffing.
+const KIND_SUFFIX: Record<string, string> = {
+  eu_mentor: " (M)",
+  hospitation: " (H)",
+  anleitung: " (A)",
+  normal: "",
+};
+const KIND_LABEL: Record<string, string> = {
+  eu_mentor: "Begleitung",
+  hospitation: "Hospitation",
+  anleitung: "Anleitung",
+  normal: "Doppelbesetzung",
+};
+
+function secondTeacherSuffix(entry: TimetableEntry): string {
+  if (!entry.is_double_staffed || !entry.second_teacher_abbreviation) return "";
+  return ` + ${entry.second_teacher_abbreviation}${KIND_SUFFIX[entry.second_teacher_kind ?? "normal"]}`;
+}
 
 export function exportTimetableToExcel(
   timetable: Timetable,
@@ -27,8 +47,7 @@ export function exportTimetableToExcel(
       for (const wd of [1, 2, 3, 4, 5] as Weekday[]) {
         const entry = classEntries.find((e) => e.day === wd && e.slot === slot);
         if (entry) {
-          const doubleStr = entry.is_double_staffed ? " (+1)" : "";
-          row.push(`${entry.subject_name}\n${entry.teacher_abbreviation}${doubleStr}`);
+          row.push(`${entry.subject_name}\n${entry.teacher_abbreviation}${secondTeacherSuffix(entry)}`);
         } else {
           row.push("");
         }
@@ -44,7 +63,14 @@ export function exportTimetableToExcel(
   // ── Teacher overview sheet ────────────────────────────────────────────────
   const teacherRows: string[][] = [["Lehrkraft", "Kürzel", "Std/Wo geplant", "Std/Wo verf.", "Auslastung %"]];
   for (const teacher of teachers) {
-    const assigned = timetable.entries.filter((e) => e.teacher_id === teacher.id).length;
+    // Count both primary lessons and second-teacher attachments (double staffing,
+    // LiV Hospitation/Anleitung/Begleitung) — all occupy an hour of the teacher's week.
+    // A lesson taught to several classes at once has one entry per class but counts once.
+    const assigned = new Set(
+      timetable.entries
+        .filter((e) => e.teacher_id === teacher.id || (e.is_double_staffed && e.second_teacher_id === teacher.id))
+        .map((e) => `${e.day}-${e.slot}`),
+    ).size;
     const available = Math.max(0, teacher.hours_per_week - teacher.additional_duty_hours);
     const pct = available > 0 ? Math.round((assigned / available) * 100) : 0;
     teacherRows.push([
@@ -61,7 +87,11 @@ export function exportTimetableToExcel(
 
   // ── Teacher timetable sheet ───────────────────────────────────────────────
   for (const teacher of teachers) {
-    const teacherEntries = timetable.entries.filter((e) => e.teacher_id === teacher.id);
+    // Include second-teacher attachments so LiVs (and double-staffed regular teachers)
+    // get a complete personal plan.
+    const teacherEntries = timetable.entries.filter(
+      (e) => e.teacher_id === teacher.id || (e.is_double_staffed && e.second_teacher_id === teacher.id),
+    );
     if (teacherEntries.length === 0) continue;
 
     const maxSlot = teacherEntries.reduce((m, e) => Math.max(m, e.slot), 0);
@@ -74,7 +104,11 @@ export function exportTimetableToExcel(
       for (const wd of [1, 2, 3, 4, 5] as Weekday[]) {
         const entry = teacherEntries.find((e) => e.day === wd && e.slot === slot);
         if (entry) {
-          row.push(`${entry.subject_name}\n${entry.class_name}`);
+          const isSecondary = entry.teacher_id !== teacher.id;
+          const label = isSecondary
+            ? ` (${KIND_LABEL[entry.second_teacher_kind ?? "normal"]})`
+            : "";
+          row.push(`${entry.subject_name}\n${entry.class_name}${label}`);
         } else {
           row.push("");
         }

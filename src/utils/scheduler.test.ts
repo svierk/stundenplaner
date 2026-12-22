@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { generateTimetable } from "./scheduler";
-import type { Teacher, SchoolClass, Subject, GradeLevelConfig, AllowedSubjectEntry } from "@/types";
+import type { Teacher, SchoolClass, Subject, GradeLevelConfig, AllowedSubjectEntry, LivSubjectConfig } from "@/types";
 
 const defaultGradeLevelConfigs: GradeLevelConfig[] = [
   { grade_level: 1, min_hours_per_day: 4, max_hours_per_day: 6 },
@@ -45,6 +45,19 @@ const makeTeacher = (id: number, allowedSubjectIds: number[]): Teacher => ({
   additional_duty_hours: 0,
   has_free_slots: false,
   free_slots: [],
+  is_liv: false,
+  liv_subjects: [],
+});
+
+const makeLivTeacher = (
+  id: number,
+  livSubjects: LivSubjectConfig[],
+  hoursPerWeek = 12,
+): Teacher => ({
+  ...makeTeacher(id, []),
+  hours_per_week: hoursPerWeek,
+  is_liv: true,
+  liv_subjects: livSubjects,
 });
 
 const makeClass = (id: number, gradeLevel: 1 | 2 | 3 | 4 = 1): SchoolClass => ({
@@ -443,5 +456,372 @@ describe("generateTimetable", () => {
         expect(sorted[i]).not.toBe(sorted[i - 1] + 1);
       }
     }
+  });
+});
+
+describe("LiV (Lehrkraft im Vorbereitungsdienst)", () => {
+  // Common setup: Deutsch (subject 1) and Mathe (subject 2), two regular teachers,
+  // one LiV with both subjects; mentor T1 for Deutsch, mentor T2 for Mathe.
+  const livSetup = (overrides?: Partial<LivSubjectConfig>[]) => {
+    const subjects = [makeSubject(1, "Deutsch"), makeSubject(2, "Mathe"), makeSubject(3, "Sport")];
+    const teachers = [makeTeacher(1, [1, 3]), makeTeacher(2, [2, 3]), makeTeacher(3, [1, 2, 3])];
+    const classes = [makeClass(1)];
+    const liv = makeLivTeacher(10, [
+      {
+        subject_id: 1,
+        mentor_teacher_id: 1,
+        substitute_teacher_id: null,
+        eu_hours: 2,
+        hospitation_hours: 0,
+        anleitung_hours: 0,
+        eu_class_ids: [1],
+        ...(overrides?.[0] ?? {}),
+      },
+      {
+        subject_id: 2,
+        mentor_teacher_id: 2,
+        substitute_teacher_id: null,
+        eu_hours: 2,
+        hospitation_hours: 0,
+        anleitung_hours: 0,
+        eu_class_ids: [1],
+        ...(overrides?.[1] ?? {}),
+      },
+    ]);
+    return { subjects, teachers, classes, liv };
+  };
+
+  it("caps LiV EU hours at the budget and gives leftover hours to the substitute", () => {
+    const { subjects, teachers, classes, liv } = livSetup([
+      { eu_hours: 3, substitute_teacher_id: 3 },
+    ]);
+    subjects[0].grade_configs[0].hours_per_week = 5; // Deutsch needs 5h, LiV covers 3
+
+    const result = generateTimetable([...teachers, liv], classes, subjects, defaultGradeLevelConfigs);
+
+    const livDeutsch = result.entries.filter((e) => e.teacher_id === liv.id && e.subject_id === 1);
+    const substituteDeutsch = result.entries.filter((e) => e.teacher_id === 3 && e.subject_id === 1);
+    expect(livDeutsch.length).toBe(3);
+    expect(substituteDeutsch.length).toBe(2);
+  });
+
+  it("never uses a LiV as a regular teacher outside their training subjects", () => {
+    const { subjects, teachers, classes, liv } = livSetup();
+
+    const result = generateTimetable([...teachers, liv], classes, subjects, defaultGradeLevelConfigs);
+
+    // Sport (subject 3) is not a training subject → LiV must never teach it
+    const livSport = result.entries.filter((e) => e.teacher_id === liv.id && e.subject_id === 3);
+    expect(livSport.length).toBe(0);
+    // LiV must never appear as generic double-staffing filler
+    const livAsNormalSecond = result.entries.filter(
+      (e) => e.second_teacher_id === liv.id && e.second_teacher_kind === "normal",
+    );
+    expect(livAsNormalSecond.length).toBe(0);
+  });
+
+  it("assigns one mentor-accompanied EU hour per training subject", () => {
+    const { subjects, teachers, classes, liv } = livSetup();
+
+    const result = generateTimetable([...teachers, liv], classes, subjects, defaultGradeLevelConfigs);
+
+    const mentorDeutsch = result.entries.filter(
+      (e) => e.teacher_id === liv.id && e.subject_id === 1 && e.second_teacher_kind === "eu_mentor",
+    );
+    const mentorMathe = result.entries.filter(
+      (e) => e.teacher_id === liv.id && e.subject_id === 2 && e.second_teacher_kind === "eu_mentor",
+    );
+    expect(mentorDeutsch.length).toBe(1);
+    expect(mentorDeutsch[0].second_teacher_id).toBe(1);
+    expect(mentorMathe.length).toBe(1);
+    expect(mentorMathe[0].second_teacher_id).toBe(2);
+  });
+
+  it("places Anleitung hours on the mentor's lessons and Hospitation hours on any teacher's lessons", () => {
+    const { subjects, teachers, classes, liv } = livSetup([
+      { anleitung_hours: 1, hospitation_hours: 1 },
+    ]);
+    // Deutsch is taught 4h in class 1 by mentor T1 (LiV EU 2h leaves 2h for T1... ensure
+    // enough mentor lessons exist by lowering LiV EU hours)
+    liv.liv_subjects[0].eu_hours = 1;
+
+    const result = generateTimetable([...teachers, liv], classes, subjects, defaultGradeLevelConfigs);
+
+    const anleitung = result.entries.filter(
+      (e) => e.second_teacher_id === liv.id && e.second_teacher_kind === "anleitung",
+    );
+    expect(anleitung.length).toBe(1);
+    expect(anleitung[0].teacher_id).toBe(1); // mentor's lesson
+    expect(anleitung[0].subject_id).toBe(1); // training subject
+
+    const hospitation = result.entries.filter(
+      (e) => e.second_teacher_id === liv.id && e.second_teacher_kind === "hospitation",
+    );
+    expect(hospitation.length).toBe(1);
+    expect(hospitation[0].subject_id).toBe(1);
+    expect(hospitation[0].teacher_id).not.toBe(liv.id);
+  });
+
+  it("keeps the LiV's total hours (primary + attachments) within hours_per_week", () => {
+    const { subjects, teachers, classes, liv } = livSetup([
+      { anleitung_hours: 2, hospitation_hours: 2 },
+      { anleitung_hours: 1, hospitation_hours: 1 },
+    ]);
+
+    const result = generateTimetable([...teachers, liv], classes, subjects, defaultGradeLevelConfigs);
+
+    const primary = result.entries.filter((e) => e.teacher_id === liv.id).length;
+    const secondary = result.entries.filter((e) => e.second_teacher_id === liv.id).length;
+    expect(primary + secondary).toBeLessThanOrEqual(liv.hours_per_week);
+  });
+
+  it("produces identical scheduling behavior when no LiV exists (regression)", () => {
+    const subjects = [makeSubject(1, "Deutsch"), makeSubject(2, "Mathe")];
+    const teachers = [makeTeacher(1, [1, 2])];
+    const classes = [makeClass(1)];
+
+    const result = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs);
+    expect(result.entries.length).toBe(8); // 2 subjects × 4h
+    expect(result.entries.every((e) => e.teacher_id === 1)).toBe(true);
+    expect(result.entries.every((e) => e.second_teacher_kind === undefined || e.second_teacher_kind === "normal")).toBe(true);
+  });
+
+  it("supports a coupled subject as training subject (LiV teaches the whole group)", () => {
+    // LMS taught simultaneously to classes 1 and 2 by one teacher, 4h/week each.
+    const subjects = [makeSubject(1, "Deutsch"), makeSubject(2, "LMS")];
+    subjects[1].coupled_class_ids = [1, 2];
+    subjects[1].grade_configs = [
+      { id: 21, subject_id: 2, grade_level: 1, hours_per_week: 4 },
+      { id: 22, subject_id: 2, grade_level: 2, hours_per_week: 4 },
+    ];
+    subjects[0].grade_configs.push({ id: 12, subject_id: 1, grade_level: 2, hours_per_week: 4 });
+    const teachers = [makeTeacher(1, [1, 2]), makeTeacher(2, [1, 2])];
+    const classes = [makeClass(1, 1), makeClass(2, 2)];
+    const liv = makeLivTeacher(10, [
+      {
+        subject_id: 2,
+        mentor_teacher_id: 1,
+        substitute_teacher_id: 2,
+        eu_hours: 2,
+        hospitation_hours: 0,
+        anleitung_hours: 0,
+        eu_class_ids: [1, 2],
+      },
+      {
+        subject_id: 1,
+        mentor_teacher_id: 2,
+        substitute_teacher_id: null,
+        eu_hours: 1,
+        hospitation_hours: 0,
+        anleitung_hours: 0,
+        eu_class_ids: [1],
+      },
+    ]);
+
+    const result = generateTimetable([...teachers, liv], classes, subjects, defaultGradeLevelConfigs);
+
+    // The LiV teaches exactly 2 group hours of LMS → 2 entries per class (4 total)
+    const livLms = result.entries.filter((e) => e.teacher_id === liv.id && e.subject_id === 2);
+    expect(livLms.length).toBe(4);
+    expect(livLms.filter((e) => e.class_id === 1).length).toBe(2);
+    expect(livLms.filter((e) => e.class_id === 2).length).toBe(2);
+    // Group unity: for each LiV LMS slot, both classes have the LiV simultaneously
+    for (const e of livLms) {
+      const sameSlot = livLms.filter((x) => x.day === e.day && x.slot === e.slot);
+      expect(sameSlot.length).toBe(2);
+    }
+    // Remaining 2 group hours are taught by another (non-LiV) teacher
+    const otherLms = result.entries.filter((e) => e.teacher_id !== liv.id && e.subject_id === 2);
+    expect(otherLms.filter((e) => e.class_id === 1).length).toBe(2);
+    expect(otherLms.filter((e) => e.class_id === 2).length).toBe(2);
+    expect(otherLms.every((e) => e.teacher_id === otherLms[0].teacher_id)).toBe(true);
+  });
+
+  it("supports a partner-driven subject as training subject (LiV hours stay with the LiV)", () => {
+    // Deutsch (id 1) and LMS (id 2) are parallel partners; the LiV trains LMS.
+    // Deutsch (lower id) drives co-placement — LiV LMS hours must still be LiV-taught.
+    const subjects = [makeSubject(1, "Deutsch"), makeSubject(2, "LMS")];
+    subjects[0].parallel_partner_subject_ids = [2];
+    subjects[1].parallel_partner_subject_ids = [1];
+    const teachers = [makeTeacher(1, [1]), makeTeacher(2, [2]), makeTeacher(3, [1, 2])];
+    const classes = [makeClass(1)];
+    const liv = makeLivTeacher(10, [
+      {
+        subject_id: 2,
+        mentor_teacher_id: 2,
+        substitute_teacher_id: 2,
+        eu_hours: 2,
+        hospitation_hours: 0,
+        anleitung_hours: 0,
+        eu_class_ids: [1],
+      },
+      {
+        subject_id: 1,
+        mentor_teacher_id: 1,
+        substitute_teacher_id: null,
+        eu_hours: 1,
+        hospitation_hours: 0,
+        anleitung_hours: 0,
+        eu_class_ids: [1],
+      },
+    ]);
+    // Give the LiV's Deutsch hour to class 1 too: Deutsch 4h = 1h LiV + 3h regular
+
+    const result = generateTimetable([...teachers, liv], classes, subjects, defaultGradeLevelConfigs);
+
+    // LMS: exactly 2 hours taught by the LiV, 2 by regular teachers
+    const livLms = result.entries.filter((e) => e.teacher_id === liv.id && e.subject_id === 2);
+    const otherLms = result.entries.filter((e) => e.teacher_id !== liv.id && e.subject_id === 2);
+    expect(livLms.length).toBe(2);
+    expect(otherLms.length).toBe(2);
+    // Deutsch: exactly 1 hour taught by the LiV
+    const livDeutsch = result.entries.filter((e) => e.teacher_id === liv.id && e.subject_id === 1);
+    expect(livDeutsch.length).toBe(1);
+    // Parallel constraint: every LMS hour has Deutsch at the same day+slot with a different teacher
+    const deutschEntries = result.entries.filter((e) => e.subject_id === 1);
+    for (const lms of [...livLms, ...otherLms]) {
+      const partner = deutschEntries.find((d) => d.day === lms.day && d.slot === lms.slot);
+      expect(partner).toBeDefined();
+      expect(partner!.teacher_id).not.toBe(lms.teacher_id);
+    }
+  });
+});
+
+describe("rule compliance after repair and backtracking", () => {
+  // Three classes share one Sport teacher and a nearly full week, so the repair and
+  // backtracking phases have to move lessons around.
+  const tightSetup = () => {
+    const subjects = [
+      makeSubject(1, "Deutsch"),
+      makeSubject(2, "Mathe"),
+      makeSubject(3, "Sport"),
+      makeSubject(4, "Medien"),
+      makeSubject(5, "Frührad"),
+      makeSubject(6, "Religion"),
+    ];
+    const hours = [7, 7, 3, 1, 1, 2];
+    subjects.forEach((s, i) => s.grade_configs.forEach((g) => (g.hours_per_week = hours[i])));
+    subjects[2].no_parallel_classes = true;
+    subjects[2].no_repeat_per_day = true;
+    subjects[2].no_parallel_subject_ids = [5];
+    subjects[3].parallel_partner_subject_ids = [5];
+    subjects[4].parallel_partner_subject_ids = [4];
+    subjects[5].must_be_boundary = true;
+    const classes = [1, 2, 3].map((id) => ({ ...makeClass(id), name: `1${"abc"[id - 1]}` }));
+    const teachers = [
+      makeTeacher(1, [1, 6]),
+      makeTeacher(2, [2, 3]),
+      makeTeacher(3, [1, 2, 4]),
+      makeTeacher(4, [2, 5, 6]),
+      makeTeacher(5, [3, 1]),
+    ];
+    teachers[1].has_free_day = true;
+    teachers[1].free_days = [3];
+    teachers[4].has_free_day = true;
+    teachers[4].free_days = [1, 5];
+    return { subjects, classes, teachers };
+  };
+
+  // Independent check of the finished plan, deliberately not sharing scheduler code.
+  const findViolations = (entries: ReturnType<typeof generateTimetable>["entries"]) => {
+    const found = { parallel: 0, triple: 0, repeat: 0, gap: 0, boundary: 0 };
+    for (const a of entries) {
+      for (const b of entries) {
+        if (a === b || a.day !== b.day || a.slot !== b.slot || a.subject_id !== 3) continue;
+        if (b.subject_id === 3 || b.subject_id === 5) found.parallel++;
+      }
+    }
+    for (const classId of [1, 2, 3]) {
+      for (const day of [1, 2, 3, 4, 5]) {
+        const lessons = entries.filter((e) => e.class_id === classId && e.day === day);
+        if (lessons.length === 0) continue;
+        const slots = [...new Set(lessons.map((e) => e.slot))].sort((x, y) => x - y);
+        if (slots[slots.length - 1] - slots[0] + 1 !== slots.length) found.gap++;
+        for (const subjectId of [1, 2, 3, 4, 5, 6]) {
+          const own = new Set(lessons.filter((e) => e.subject_id === subjectId).map((e) => e.slot));
+          if ([...own].some((s) => own.has(s + 1) && own.has(s + 2))) found.triple++;
+          if (subjectId === 3 && own.size > 1) found.repeat++;
+          if (subjectId === 6 && [...own].some((s) => s !== slots[0] && s !== slots[slots.length - 1])) found.boundary++;
+        }
+      }
+    }
+    return found;
+  };
+
+  it("never breaks parallel, repetition or double-period rules", () => {
+    const { subjects, classes, teachers } = tightSetup();
+    for (let run = 0; run < 100; run++) {
+      const { entries } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 1);
+      const found = findViolations(entries);
+      expect(found.parallel).toBe(0);
+      expect(found.triple).toBe(0);
+      expect(found.repeat).toBe(0);
+    }
+  });
+
+  it("reports free periods and misplaced boundary lessons it could not avoid", () => {
+    const { subjects, classes, teachers } = tightSetup();
+    for (let run = 0; run < 100; run++) {
+      const { entries, warnings } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 1);
+      const found = findViolations(entries);
+      expect(warnings.filter((w) => w.includes("Freistunde")).length).toBe(found.gap);
+      expect(warnings.filter((w) => w.includes("Randstunde")).length).toBe(found.boundary);
+    }
+  });
+
+  it("keeps every school day at or above the minimum length", () => {
+    const { subjects, classes, teachers } = tightSetup();
+    subjects[1].grade_configs[0].hours_per_week = 9;
+    for (let run = 0; run < 20; run++) {
+      const { entries, warnings } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 40);
+      for (const { id } of classes) {
+        for (const day of [1, 2, 3, 4, 5]) {
+          const slots = new Set(entries.filter((e) => e.class_id === id && e.day === day).map((e) => e.slot));
+          expect(slots.size).toBeGreaterThanOrEqual(4);
+        }
+      }
+      expect(warnings.filter((w) => w.includes("Minimum für Klassenstufe"))).toEqual([]);
+    }
+  });
+});
+
+describe("double staffing", () => {
+  // Deutsch (4h, class 1 only) and LMS (2h, both classes at once) each have a teacher
+  // with exactly the hours needed. All spare hours belong to teacher 3.
+  const setup = (spareHours: number) => {
+    const deutsch = makeSubject(1, "Deutsch");
+    deutsch.excluded_class_ids = [2];
+    deutsch.allowed_days = [1, 2, 3, 4];
+    const lms = makeSubject(2, "LMS");
+    lms.grade_configs[0].hours_per_week = 2;
+    lms.coupled_class_ids = [1, 2];
+    lms.allowed_days = [5]; // never at the same time as Deutsch
+    lms.no_double_staffing = true;
+    const teachers = [makeTeacher(1, [1]), makeTeacher(2, [2]), makeTeacher(3, [])];
+    teachers[0].hours_per_week = 4;
+    teachers[1].hours_per_week = 2;
+    teachers[2].hours_per_week = spareHours;
+    const classes = [makeClass(1), { ...makeClass(2), name: "1b" }];
+    return generateTimetable(teachers, classes, [deutsch, lms], defaultGradeLevelConfigs, 50).entries;
+  };
+  const staffedSlots = (entries: ReturnType<typeof setup>, subjectId: number) =>
+    new Set(
+      entries.filter((e) => e.subject_id === subjectId && e.is_double_staffed).map((e) => `${e.day}-${e.slot}`),
+    );
+
+  it("prefers regular subjects over last-resort subjects", () => {
+    const entries = setup(3);
+    expect(staffedSlots(entries, 1).size).toBe(3);
+    expect(staffedSlots(entries, 2).size).toBe(0);
+  });
+
+  it("uses last-resort subjects once no other lesson can take the capacity", () => {
+    const entries = setup(20);
+    expect(staffedSlots(entries, 1).size).toBe(4);
+    expect(staffedSlots(entries, 2).size).toBe(2);
+    // One second teacher for the whole group, not one per class
+    const lms = entries.filter((e) => e.subject_id === 2);
+    expect(lms.length).toBe(4);
+    expect(lms.every((e) => e.second_teacher_id === lms[0].second_teacher_id)).toBe(true);
   });
 });

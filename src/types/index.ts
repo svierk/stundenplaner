@@ -77,6 +77,22 @@ export interface AllowedSubjectEntry {
   class_ids: number[]; // empty = unrestricted (any class)
 }
 
+// LiV (Lehrkraft im Vorbereitungsdienst): one config per Ausbildungsfach (exactly two per LiV).
+// The LiV's weekly hours subdivide per subject into three categories:
+//   eu_hours          – eigenverantwortlicher Unterricht (taught independently in eu_class_ids)
+//   hospitation_hours – LiV observes any other teacher's lessons in this subject
+//   anleitung_hours   – LiV joins the mentor's lessons in this subject (Unterricht unter Anleitung)
+// If the demand of eu_class_ids exceeds eu_hours, substitute_teacher_id covers the leftover hours.
+export interface LivSubjectConfig {
+  subject_id: number;
+  mentor_teacher_id: number | null;
+  substitute_teacher_id: number | null;
+  eu_hours: number;
+  hospitation_hours: number;
+  anleitung_hours: number;
+  eu_class_ids: number[];
+}
+
 export interface Teacher {
   id: number;
   first_name: string;
@@ -95,6 +111,8 @@ export interface Teacher {
   additional_duty_hours: number;
   has_free_slots: boolean;
   free_slots: number[];
+  is_liv: boolean;
+  liv_subjects: LivSubjectConfig[];
 }
 
 export interface TeacherFormData {
@@ -112,6 +130,8 @@ export interface TeacherFormData {
   additional_duty_hours: number;
   has_free_slots: boolean;
   free_slots: number[];
+  is_liv: boolean;
+  liv_subjects: LivSubjectConfig[];
 }
 
 // ─── Grade level config ───────────────────────────────────────────────────────
@@ -140,6 +160,13 @@ export interface ClassFormData {
 
 // ─── Timetable ────────────────────────────────────────────────────────────────
 
+// Category of a second-teacher attachment on an entry:
+//   normal      – generic capacity-filling double staffing
+//   eu_mentor   – mandatory mentor-accompanied EU lesson of a LiV
+//   hospitation – LiV observing another teacher's lesson
+//   anleitung   – LiV joining the mentor's lesson (Unterricht unter Anleitung)
+export type DoubleStaffKind = "normal" | "eu_mentor" | "hospitation" | "anleitung";
+
 export interface TimetableEntry {
   id: number;
   timetable_id: number;
@@ -156,6 +183,7 @@ export interface TimetableEntry {
   second_teacher_id?: number;
   second_teacher_abbreviation?: string;
   second_teacher_name?: string;
+  second_teacher_kind?: DoubleStaffKind;
 }
 
 export interface Timetable {
