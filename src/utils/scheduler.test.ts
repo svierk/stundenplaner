@@ -768,4 +768,60 @@ describe("rule compliance after repair and backtracking", () => {
       expect(warnings.filter((w) => w.includes("Randstunde")).length).toBe(found.boundary);
     }
   });
+
+  it("keeps every school day at or above the minimum length", () => {
+    const { subjects, classes, teachers } = tightSetup();
+    subjects[1].grade_configs[0].hours_per_week = 9;
+    for (let run = 0; run < 20; run++) {
+      const { entries, warnings } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 40);
+      for (const { id } of classes) {
+        for (const day of [1, 2, 3, 4, 5]) {
+          const slots = new Set(entries.filter((e) => e.class_id === id && e.day === day).map((e) => e.slot));
+          expect(slots.size).toBeGreaterThanOrEqual(4);
+        }
+      }
+      expect(warnings.filter((w) => w.includes("Minimum für Klassenstufe"))).toEqual([]);
+    }
+  });
+});
+
+describe("double staffing", () => {
+  // Deutsch (4h, class 1 only) and LMS (2h, both classes at once) each have a teacher
+  // with exactly the hours needed. All spare hours belong to teacher 3.
+  const setup = (spareHours: number) => {
+    const deutsch = makeSubject(1, "Deutsch");
+    deutsch.excluded_class_ids = [2];
+    deutsch.allowed_days = [1, 2, 3, 4];
+    const lms = makeSubject(2, "LMS");
+    lms.grade_configs[0].hours_per_week = 2;
+    lms.coupled_class_ids = [1, 2];
+    lms.allowed_days = [5]; // never at the same time as Deutsch
+    lms.no_double_staffing = true;
+    const teachers = [makeTeacher(1, [1]), makeTeacher(2, [2]), makeTeacher(3, [])];
+    teachers[0].hours_per_week = 4;
+    teachers[1].hours_per_week = 2;
+    teachers[2].hours_per_week = spareHours;
+    const classes = [makeClass(1), { ...makeClass(2), name: "1b" }];
+    return generateTimetable(teachers, classes, [deutsch, lms], defaultGradeLevelConfigs, 50).entries;
+  };
+  const staffedSlots = (entries: ReturnType<typeof setup>, subjectId: number) =>
+    new Set(
+      entries.filter((e) => e.subject_id === subjectId && e.is_double_staffed).map((e) => `${e.day}-${e.slot}`),
+    );
+
+  it("prefers regular subjects over last-resort subjects", () => {
+    const entries = setup(3);
+    expect(staffedSlots(entries, 1).size).toBe(3);
+    expect(staffedSlots(entries, 2).size).toBe(0);
+  });
+
+  it("uses last-resort subjects once no other lesson can take the capacity", () => {
+    const entries = setup(20);
+    expect(staffedSlots(entries, 1).size).toBe(4);
+    expect(staffedSlots(entries, 2).size).toBe(2);
+    // One second teacher for the whole group, not one per class
+    const lms = entries.filter((e) => e.subject_id === 2);
+    expect(lms.length).toBe(4);
+    expect(lms.every((e) => e.second_teacher_id === lms[0].second_teacher_id)).toBe(true);
+  });
 });

@@ -65,9 +65,12 @@ export function exportTimetableToExcel(
   for (const teacher of teachers) {
     // Count both primary lessons and second-teacher attachments (double staffing,
     // LiV Hospitation/Anleitung/Begleitung) — all occupy an hour of the teacher's week.
-    const assigned = timetable.entries.filter(
-      (e) => e.teacher_id === teacher.id || (e.is_double_staffed && e.second_teacher_id === teacher.id),
-    ).length;
+    // A lesson taught to several classes at once has one entry per class but counts once.
+    const assigned = new Set(
+      timetable.entries
+        .filter((e) => e.teacher_id === teacher.id || (e.is_double_staffed && e.second_teacher_id === teacher.id))
+        .map((e) => `${e.day}-${e.slot}`),
+    ).size;
     const available = Math.max(0, teacher.hours_per_week - teacher.additional_duty_hours);
     const pct = available > 0 ? Math.round((assigned / available) * 100) : 0;
     teacherRows.push([

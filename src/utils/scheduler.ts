@@ -184,23 +184,27 @@ export function generateTimetable(
   // Try many different random orderings; keep the result with the lowest penalty.
   let best: { result: SchedulerResult; penalty: number } | null = null;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const candidate = _runScheduler(teachers, classes, subjects, gradeLevelConfigs);
-    if (!best || candidate.penalty < best.penalty) best = candidate;
-    if (best.penalty === 0) break;
+    const candidate = _runScheduler(
+      teachers, classes, subjects, gradeLevelConfigs, best?.penalty ?? Infinity,
+    );
+    if (candidate && (!best || candidate.penalty < best.penalty)) best = candidate;
+    if (best?.penalty === 0) break;
   }
   return best!.result;
 }
 
 // How much a problem counts when comparing attempts. A missing lesson or a broken rule
-// must never be traded for a merely less convenient plan.
-const PENALTY = { unplacedHour: 10, brokenRule: 10, belowDayMinimum: 5, liv: 3, notParallel: 1 };
+// must never be traded for a merely less convenient plan. Short days count per missing hour.
+const PENALTY = { unplacedHour: 10, brokenRule: 10, hourBelowDayMinimum: 10, liv: 3, notParallel: 1 };
 
+// Returns null if the attempt cannot beat `penaltyLimit`, the best penalty so far.
 function _runScheduler(
   allTeachers: Teacher[],
   classes: SchoolClass[],
   subjects: Subject[],
   gradeLevelConfigs: GradeLevelConfig[],
-): { result: SchedulerResult; penalty: number } {
+  penaltyLimit: number,
+): { result: SchedulerResult; penalty: number } | null {
   const warnings: string[] = [];
   let penalty = 0;
   const warn = (message: string, cost: number) => {
@@ -1438,11 +1442,11 @@ function _runScheduler(
   // Warning emission happens AFTER the repair and backtracking passes (see
   // emitUnplacedWarnings below) so that repaired hours no longer produce warnings
   // and the multi-attempt loop in generateTimetable optimises on the true result.
-  const emitUnplacedWarnings = () => {
-    for (const assignment of assignments) {
-      if (assignment.remaining <= 0) continue;
+  const getUnplacedAssignments = () =>
+    assignments.filter((assignment) => {
+      if (assignment.remaining <= 0) return false;
       const { cls, subject } = assignment;
-      if (coupledFollowers.has(`${cls.id}-${subject.id}`)) continue;
+      if (coupledFollowers.has(`${cls.id}-${subject.id}`)) return false;
       // Only warn for assignments that are responsible for placing themselves
       // (partners driven by a lower-ID subject emit no independent warning).
       if (subject.parallel_partner_subject_ids.length > 0) {
@@ -1452,9 +1456,14 @@ function _runScheduler(
         if (drivingPartner) {
           const thisCoupled = subject.coupled_class_ids.length > 0;
           const partnerCoupled = drivingPartner.coupled_class_ids.length > 0;
-          if (!(thisCoupled && !partnerCoupled)) continue;
+          if (!(thisCoupled && !partnerCoupled)) return false;
         }
       }
+      return true;
+    });
+  const emitUnplacedWarnings = () => {
+    for (const assignment of getUnplacedAssignments()) {
+      const { cls, subject } = assignment;
       const reason = diagnoseFailure(assignment);
       warn(
         `Klasse "${cls.name}", Fach "${subject.name}": ${assignment.remaining} Stunde(n) nicht einplanbar. ${reason}`,
@@ -1945,7 +1954,7 @@ function _runScheduler(
   // Returns an undo function on success so the caller can reverse if a deeper step fails.
   type UndoFn = () => void;
 
-  const tryMoveEntryBt = (eIdx: number, avoidSk?: string, onlyDay?: Weekday): UndoFn | null => {
+  const tryMoveEntryBt = (eIdx: number, avoidSk?: string): UndoFn | null => {
     const e = entries[eIdx];
     const eSubj = subjects.find((s) => s.id === e.subject_id);
     const eCls  = classes.find((c) => c.id === e.class_id);
@@ -1960,9 +1969,8 @@ function _runScheduler(
     const eAD   = getSubjectAllowedDays(eSubj);
     const eAS   = getSubjectAllowedSlots(eSubj, eGMax);
     const fromSk = slotKey(e.day as Weekday, e.slot);
-    if (onlyDay !== undefined && !eAD.includes(onlyDay)) return null;
 
-    for (const altDay of onlyDay !== undefined ? [onlyDay] : shuffle(eAD)) {
+    for (const altDay of shuffle(eAD)) {
       for (const altSlot of eAS) {
         const altSk = slotKey(altDay, altSlot);
         if (altSk === fromSk) continue;
@@ -2163,41 +2171,168 @@ function _runScheduler(
     }
   }
 
+  // The remaining steps never place missing lessons, so an attempt that already costs
+  // more than the best plan can be dropped here.
+  const unplacedHours = getUnplacedAssignments().reduce((sum, a) => sum + a.remaining, 0);
+  if (unplacedHours * PENALTY.unplacedHour >= penaltyLimit) return null;
+
   // ── Day-minimum balancing ─────────────────────────────────────────────────────
   // All hours may be placed and yet a single day can sit below the grade minimum
-  // while another day is above it. Move entries from over-minimum days onto the
-  // thin day (contiguity, teacher availability and all subject rules enforced by
-  // tryMoveEntryBt). Runs before the LiV/double-staffing passes, so no entry has a
-  // second teacher yet.
-  for (let balanceRound = 0; balanceRound < 5; balanceRound++) {
-    let movedAny = false;
-    for (const cState of classStates.values()) {
-      const bCls = cState.cls;
-      const bMin = minHoursPerDayByGrade.get(bCls.grade_level) ?? 4;
-      for (const day of [1, 2, 3, 4, 5] as Weekday[]) {
-        let thin = cState.nonAgSlotsPerDay.get(day) ?? 0;
-        while (thin < bMin) {
-          let movedOne = false;
-          for (let eIdx = 0; eIdx < entries.length; eIdx++) {
-            const e = entries[eIdx];
-            if (e.class_id !== bCls.id || e.day === day) continue;
-            const eSubj = subjects.find((s) => s.id === e.subject_id);
-            if (!eSubj || isAgAssignment(eSubj, bCls.grade_level)) continue;
-            // Donor day must stay at or above the minimum after removal
-            const donorCount = cState.nonAgSlotsPerDay.get(e.day as Weekday) ?? 0;
-            if (donorCount <= bMin) continue;
-            if (tryMoveEntryBt(eIdx, undefined, day)) {
-              movedOne = true;
-              movedAny = true;
-              break;
-            }
-          }
-          if (!movedOne) break;
-          thin = cState.nonAgSlotsPerDay.get(day) ?? 0;
+  // while another day is above it. Move lessons from longer days onto the short day.
+  // Two obstacles are resolved in the same step:
+  //   - the teacher is busy at the new slot: that other lesson swaps places with a
+  //     lesson of its own class, or moves to a free slot
+  //   - the lesson leaves a gap in its old day: the first or last lesson closes it
+  // Runs before the LiV/double-staffing passes, so no entry has a second teacher yet.
+  // Class state maps are not updated here; everything below works on `entries`.
+  const ALL_DAYS: Weekday[] = [1, 2, 3, 4, 5];
+  const entriesByClass = new Map<number, DraftEntry[]>(
+    classes.map((c) => [c.id, entries.filter((e) => e.class_id === c.id)]),
+  );
+  const isAgEntry = (e: DraftEntry) =>
+    isAgAssignment(subjectById.get(e.subject_id)!, classStates.get(e.class_id)!.cls.grade_level);
+
+  // All lessons a class has at the same time (e.g. Religion | Philosophie) move together.
+  interface LessonUnit {
+    classId: number;
+    day: Weekday;
+    slot: number;
+    lessons: DraftEntry[];
+  }
+  interface UnitMove {
+    unit: LessonUnit;
+    day: Weekday;
+    slot: number;
+  }
+  const unitsOfClass = (classId: number): LessonUnit[] => {
+    const units = new Map<string, LessonUnit>();
+    for (const e of entriesByClass.get(classId) ?? []) {
+      const sk = slotKey(e.day, e.slot);
+      if (!units.has(sk)) units.set(sk, { classId, day: e.day, slot: e.slot, lessons: [] });
+      units.get(sk)!.lessons.push(e);
+    }
+    return [...units.values()];
+  };
+  // Lessons shared by several classes stay where they are.
+  const isMovable = (unit: LessonUnit) =>
+    unit.lessons.every((e) => subjectById.get(e.subject_id)!.coupled_class_ids.length === 0);
+  const minHoursOf = (cls: SchoolClass) => minHoursPerDayByGrade.get(cls.grade_level) ?? 4;
+  // Lessons that count towards the day minimum (AGs do not).
+  const countRegularHours = (units: LessonUnit[], day: Weekday) =>
+    units.filter((u) => u.day === day && !u.lessons.every(isAgEntry)).length;
+  const isTeacherFreeFor = (unit: LessonUnit, day: Weekday, slot: number, freed: Set<string>) =>
+    unit.lessons.every((e) => {
+      const state = teacherStates.get(e.teacher_id)!;
+      const sk = slotKey(day, slot);
+      return (
+        isTeacherAvailableOnDay(state.teacher, day) &&
+        isTeacherAvailableAtSlot(state.teacher, slot) &&
+        (!state.busySlots.has(sk) || freed.has(`${e.teacher_id}|${sk}`))
+      );
+    });
+  const teacherKeys = (unit: LessonUnit, day: Weekday, slot: number) =>
+    unit.lessons.map((e) => `${e.teacher_id}|${slotKey(day, slot)}`);
+
+  // Applies all moves at once if teachers are free and no rule gets broken.
+  const tryUnitMoves = (moves: UnitMove[]): boolean => {
+    const freed = new Set(moves.flatMap((m) => teacherKeys(m.unit, m.unit.day, m.unit.slot)));
+    const claimed = moves.flatMap((m) => teacherKeys(m.unit, m.day, m.slot));
+    if (new Set(claimed).size !== claimed.length) return false;
+    if (!moves.every((m) => isTeacherFreeFor(m.unit, m.day, m.slot, freed))) return false;
+    const removed = moves.flatMap((m) => m.unit.lessons);
+    const added = moves.flatMap((m) =>
+      m.unit.lessons.map((e): PlannedLesson => ({
+        cls: classStates.get(e.class_id)!.cls,
+        subject: subjectById.get(e.subject_id)!,
+        day: m.day,
+        slot: m.slot,
+      })),
+    );
+    if (!changeKeepsRules(removed, added)) return false;
+    for (const e of removed) teacherStates.get(e.teacher_id)!.busySlots.delete(slotKey(e.day, e.slot));
+    for (const m of moves) {
+      for (const e of m.unit.lessons) {
+        e.day = m.day;
+        e.slot = m.slot;
+        teacherStates.get(e.teacher_id)!.busySlots.add(slotKey(m.day, m.slot));
+      }
+    }
+    return true;
+  };
+
+  // Moves that take `blocker` out of its slot without shortening another day too much.
+  const getBlockerMoves = (blocker: LessonUnit): UnitMove[][] => {
+    const { cls } = classStates.get(blocker.classId)!;
+    const units = unitsOfClass(cls.id);
+    const swaps = units
+      .filter((u) => (u.day !== blocker.day || u.slot !== blocker.slot) && isMovable(u))
+      .filter((u) => u.lessons.every(isAgEntry) === blocker.lessons.every(isAgEntry))
+      .map((u) => [
+        { unit: blocker, day: u.day, slot: u.slot },
+        { unit: u, day: blocker.day, slot: blocker.slot },
+      ]);
+    const relocations: UnitMove[][] = [];
+    if (countRegularHours(units, blocker.day) > minHoursOf(cls) || blocker.lessons.every(isAgEntry)) {
+      const taken = new Set(units.map((u) => slotKey(u.day, u.slot)));
+      const maxSlot = maxHoursPerDayByGrade.get(cls.grade_level) ?? 6;
+      for (const day of ALL_DAYS) {
+        for (let slot = 1; slot <= maxSlot; slot++) {
+          if (!taken.has(slotKey(day, slot))) relocations.push([{ unit: blocker, day, slot }]);
         }
       }
     }
-    if (!movedAny) break;
+    return shuffle([...relocations, ...swaps]);
+  };
+
+  const tryFillDay = (cls: SchoolClass, day: Weekday): boolean => {
+    const units = unitsOfClass(cls.id);
+    const maxSlot = maxHoursPerDayByGrade.get(cls.grade_level) ?? 6;
+    const taken = new Set(units.filter((u) => u.day === day).map((u) => u.slot));
+    const freeSlots = Array.from({ length: maxSlot }, (_, i) => i + 1).filter((s) => !taken.has(s));
+    const donors = units.filter(
+      (u) =>
+        u.day !== day &&
+        isMovable(u) &&
+        !u.lessons.every(isAgEntry) &&
+        countRegularHours(units, u.day) > minHoursOf(cls),
+    );
+    for (const donor of shuffle(donors)) {
+      const donorDay = units.filter((u) => u.day === donor.day);
+      const slots = donorDay.map((u) => u.slot);
+      const edges = [Math.min(...slots), Math.max(...slots)];
+      const closers: UnitMove[][] = edges.includes(donor.slot) ? [[]] : [];
+      for (const unit of donorDay) {
+        if (unit === donor || !edges.includes(unit.slot) || !isMovable(unit)) continue;
+        closers.push([{ unit, day: donor.day, slot: donor.slot }]);
+      }
+      for (const slot of freeSlots) {
+        const sk = slotKey(day, slot);
+        const move: UnitMove = { unit: donor, day, slot };
+        const busy = donor.lessons.filter((e) => teacherStates.get(e.teacher_id)!.busySlots.has(sk));
+        if (busy.length > 1) continue;
+        let blockerMoves: UnitMove[][] = [[]];
+        if (busy.length === 1) {
+          const blocking = entries.find(
+            (e) => e.teacher_id === busy[0].teacher_id && e.day === day && e.slot === slot,
+          );
+          const blocker = blocking && unitsOfClass(blocking.class_id).find((u) => u.lessons.includes(blocking));
+          if (!blocker || !isMovable(blocker)) continue;
+          blockerMoves = getBlockerMoves(blocker);
+        }
+        for (const closer of closers) {
+          if (blockerMoves.some((moves) => tryUnitMoves([move, ...closer, ...moves]))) return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  for (const { cls } of classStates.values()) {
+    for (const day of ALL_DAYS) {
+      while (countRegularHours(unitsOfClass(cls.id), day) < minHoursOf(cls)) {
+        if (!tryFillDay(cls, day)) break;
+      }
+    }
   }
 
   // Emit warnings for whatever repair and backtracking could not resolve.
@@ -2206,13 +2341,16 @@ function _runScheduler(
   // Warn about days where the non-AG lesson count is below the grade-level minimum.
   // AG lessons are excluded from the minimum requirement.
   const dayNames = ['', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag'];
-  for (const classState of classStates.values()) {
-    const gradeMin = minHoursPerDayByGrade.get(classState.cls.grade_level) ?? 4;
-    for (const [day, nonAgCount] of classState.nonAgSlotsPerDay) {
-      if (nonAgCount < gradeMin) {
+  for (const { cls } of classStates.values()) {
+    const gradeMin = minHoursOf(cls);
+    const units = unitsOfClass(cls.id);
+    if (units.length === 0) continue;
+    for (const day of ALL_DAYS) {
+      const hours = countRegularHours(units, day);
+      if (hours < gradeMin) {
         warn(
-          `Klasse "${classState.cls.name}", ${dayNames[day]}: nur ${nonAgCount} Stunde(n) geplant — Minimum für Klassenstufe ${classState.cls.grade_level} ist ${gradeMin}.`,
-          PENALTY.belowDayMinimum,
+          `Klasse "${cls.name}", ${dayNames[day]}: nur ${hours} Stunde(n) geplant — Minimum für Klassenstufe ${cls.grade_level} ist ${gradeMin}.`,
+          PENALTY.hourBelowDayMinimum * (gradeMin - hours),
         );
       }
     }
@@ -2288,8 +2426,8 @@ function _runScheduler(
     }
   }
 
-  // Build set of subjects excluded from double staffing
-  const noDoubleStaffingIds = new Set(subjects.filter((s) => s.no_double_staffing).map((s) => s.id));
+  // Subjects that are double-staffed only after all others
+  const lastResortSubjectIds = new Set(subjects.filter((s) => s.no_double_staffing).map((s) => s.id));
 
   // LiV attachments (mandatory mentor hour, Unterricht unter Anleitung, Hospitation)
   // MUST run before generic double staffing so they can claim mentor capacity and
@@ -2299,7 +2437,7 @@ function _runScheduler(
   penalty += (warnings.length - warningsBeforeLiv) * PENALTY.liv;
 
   // Try to assign double staffing for remaining teacher capacity
-  _assignDoubleStaffing(entries, teachers, teacherStates, noDoubleStaffingIds, warnings);
+  _assignDoubleStaffing(entries, teachers, teacherStates, lastResortSubjectIds);
 
   const result: SchedulerResult = {
     timetable: {
@@ -2454,16 +2592,28 @@ function _assignLivAttachments(
   }
 }
 
+// Turns remaining teacher capacity into second teachers. Subjects in
+// `lastResortSubjectIds` are only considered once no other lesson can use the capacity.
 function _assignDoubleStaffing(
   entries: Omit<TimetableEntry, "id" | "timetable_id">[],
   teachers: Teacher[],
   teacherStates: Map<number, TeacherState>,
-  noDoubleStaffingIds: Set<number>,
-  warnings: string[],
+  lastResortSubjectIds: Set<number>,
 ) {
+  // A lesson taught to several classes at once has one entry per class but needs
+  // only one second teacher, who spends one hour on it.
+  const lessons = new Map<string, typeof entries>();
   for (const entry of entries) {
-    if (entry.is_double_staffed) continue;
-    if (noDoubleStaffingIds.has(entry.subject_id)) continue;
+    const key = `${entry.teacher_id}-${entry.subject_id}-${slotKey(entry.day, entry.slot)}`;
+    if (!lessons.has(key)) lessons.set(key, []);
+    lessons.get(key)!.push(entry);
+  }
+  const isLastResort = (lesson: typeof entries) => lastResortSubjectIds.has(lesson[0].subject_id);
+  const ordered = [...lessons.values()].sort((a, b) => Number(isLastResort(a)) - Number(isLastResort(b)));
+
+  for (const lesson of ordered) {
+    if (lesson.some((e) => e.is_double_staffed)) continue;
+    const entry = lesson[0];
 
     const availableTeachers = teachers
       .filter((t) => {
@@ -2495,16 +2645,16 @@ function _assignDoubleStaffing(
     if (availableTeachers.length > 0) {
       const secondTeacher = availableTeachers[0];
       const ts = teacherStates.get(secondTeacher.id)!;
-      entry.is_double_staffed = true;
-      entry.second_teacher_id = secondTeacher.id;
-      entry.second_teacher_abbreviation = secondTeacher.abbreviation;
-      entry.second_teacher_name = `${secondTeacher.first_name} ${secondTeacher.last_name}`;
-      entry.second_teacher_kind = "normal";
+      for (const e of lesson) {
+        e.is_double_staffed = true;
+        e.second_teacher_id = secondTeacher.id;
+        e.second_teacher_abbreviation = secondTeacher.abbreviation;
+        e.second_teacher_name = `${secondTeacher.first_name} ${secondTeacher.last_name}`;
+        e.second_teacher_kind = "normal";
+      }
       ts.assignedHours++;
       ts.doubleHours++;
       ts.busySlots.add(slotKey(entry.day, entry.slot));
     }
   }
-
-  void warnings;
 }

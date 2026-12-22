@@ -306,7 +306,7 @@ export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, all
                   checked={noDoubleStaffing}
                   onCheckedChange={(v) => setNoDoubleStaffing(!!v)}
                 />
-                <span className="text-sm">Keine Doppelbesetzung</span>
+                <span className="text-sm">Doppelbesetzung nur nachrangig</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer select-none">
                 <Checkbox
