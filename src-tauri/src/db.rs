@@ -282,12 +282,29 @@ pub fn get_migrations() -> Vec<Migration> {
             ",
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 19,
+            description: "rename_trainee_columns_to_english",
+            sql: "
+                ALTER TABLE teachers RENAME COLUMN is_liv TO is_trainee;
+                ALTER TABLE teacher_liv_subjects RENAME TO teacher_training_subjects;
+                ALTER TABLE teacher_training_subjects RENAME COLUMN eu_hours TO independent_hours;
+                ALTER TABLE teacher_training_subjects RENAME COLUMN hospitation_hours TO observation_hours;
+                ALTER TABLE teacher_training_subjects RENAME COLUMN anleitung_hours TO guided_hours;
+                ALTER TABLE teacher_training_subjects RENAME COLUMN eu_class_ids TO independent_class_ids;
+                UPDATE timetable_double_staff SET kind = 'mentored' WHERE kind = 'eu_mentor';
+                UPDATE timetable_double_staff SET kind = 'observation' WHERE kind = 'hospitation';
+                UPDATE timetable_double_staff SET kind = 'guided' WHERE kind = 'anleitung';
+            ",
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
-/// From this version on, migrations only create missing tables or add columns, so they
-/// can safely be re-applied statement by statement.
+/// These migrations only create missing tables or add columns, so they can safely be
+/// re-applied statement by statement. Later ones rename columns and run only once.
 const FIRST_REPEATABLE_VERSION: i64 = 13;
+const LAST_REPEATABLE_VERSION: i64 = 18;
 
 /// Repairs a migration history that no longer matches the schema.
 ///
@@ -319,12 +336,16 @@ pub async fn reconcile_migrations(db_path: &Path) -> Result<(), sqlx::Error> {
             .into_iter()
             .collect();
     // Older databases need the earlier migrations first, which the regular run applies.
-    if !recorded.contains_key(&(FIRST_REPEATABLE_VERSION - 1)) {
+    // A later migration can only be recorded if the history was consistent before, and
+    // re-applying the repeatable ones would bring back the columns it renamed.
+    if !recorded.contains_key(&(FIRST_REPEATABLE_VERSION - 1))
+        || recorded.keys().any(|version| *version > LAST_REPEATABLE_VERSION)
+    {
         return conn.close().await;
     }
 
     let mut tx = conn.begin().await?;
-    for migration in get_migrations().into_iter().filter(|m| m.version >= FIRST_REPEATABLE_VERSION) {
+    for migration in get_migrations().into_iter().filter(|m| (FIRST_REPEATABLE_VERSION..=LAST_REPEATABLE_VERSION).contains(&m.version)) {
         // Same checksum as the plugin computes, otherwise it rejects the history.
         let checksum = SqlxMigration::new(
             migration.version,
@@ -451,7 +472,68 @@ mod tests {
                 .await
                 .unwrap();
             assert_eq!(last, get_migrations().last().unwrap().version);
-            sqlx::query("SELECT is_liv FROM teachers").fetch_all(&mut conn).await.unwrap();
+            sqlx::query("SELECT is_trainee FROM teachers").fetch_all(&mut conn).await.unwrap();
+            conn.close().await.unwrap();
+            fs::remove_file(&path).unwrap();
+        });
+    }
+
+    #[test]
+    fn renames_trainee_data_without_loss() {
+        tauri::async_runtime::block_on(async {
+            let path = temp_db("rename");
+            let mut conn = open(&path).await;
+            migrate(&mut conn, 18).await.unwrap();
+            sqlx::raw_sql(
+                "INSERT INTO subjects (id, name) VALUES (1, 'Deutsch');
+                 INSERT INTO classes (id, name) VALUES (1, '1a');
+                 INSERT INTO teachers (id, first_name, last_name, abbreviation, is_liv)
+                     VALUES (1, 'A', 'A', 'A', 0), (2, 'B', 'B', 'B', 1);
+                 INSERT INTO teacher_liv_subjects
+                     (teacher_id, subject_id, mentor_teacher_id, eu_hours, hospitation_hours, anleitung_hours, eu_class_ids)
+                     VALUES (2, 1, 1, 5, 2, 3, '[1]');
+                 INSERT INTO timetables (id, name) VALUES (1, 'T');
+                 INSERT INTO timetable_entries (id, timetable_id, class_id, subject_id, teacher_id, day, slot)
+                     VALUES (1, 1, 1, 1, 2, 1, 1), (2, 1, 1, 1, 1, 1, 2), (3, 1, 1, 1, 1, 1, 3), (4, 1, 1, 1, 1, 1, 4);
+                 INSERT INTO timetable_double_staff (entry_id, teacher_id, kind)
+                     VALUES (1, 1, 'eu_mentor'), (2, 2, 'hospitation'), (3, 2, 'anleitung'), (4, 2, 'normal');",
+            )
+            .execute(&mut conn)
+            .await
+            .unwrap();
+
+            reconcile_migrations(&path).await.unwrap();
+            migrate(&mut conn, i64::MAX).await.unwrap();
+            // The next start must not bring the earlier table or column back
+            reconcile_migrations(&path).await.unwrap();
+            migrate(&mut conn, i64::MAX).await.unwrap();
+
+            let trainee: i64 = sqlx::query_scalar("SELECT id FROM teachers WHERE is_trainee = 1")
+                .fetch_one(&mut conn)
+                .await
+                .unwrap();
+            assert_eq!(trainee, 2);
+            let hours: (i64, i64, i64, String) = sqlx::query_as(
+                "SELECT independent_hours, observation_hours, guided_hours, independent_class_ids
+                 FROM teacher_training_subjects",
+            )
+            .fetch_one(&mut conn)
+            .await
+            .unwrap();
+            assert_eq!(hours, (5, 2, 3, "[1]".to_string()));
+            let kinds: Vec<String> = sqlx::query_scalar("SELECT kind FROM timetable_double_staff ORDER BY entry_id")
+                .fetch_all(&mut conn)
+                .await
+                .unwrap();
+            assert_eq!(kinds, ["mentored", "observation", "guided", "normal"]);
+            let leftovers: i64 = sqlx::query_scalar(
+                "SELECT (SELECT COUNT(*) FROM sqlite_master WHERE name = 'teacher_liv_subjects')
+                      + (SELECT COUNT(*) FROM pragma_table_info('teachers') WHERE name = 'is_liv')",
+            )
+            .fetch_one(&mut conn)
+            .await
+            .unwrap();
+            assert_eq!(leftovers, 0);
             conn.close().await.unwrap();
             fs::remove_file(&path).unwrap();
         });

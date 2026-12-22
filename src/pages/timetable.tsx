@@ -32,19 +32,19 @@ import { exportTimetableToExcel } from "@/utils/excel-export";
 import { WEEKDAYS } from "@/types";
 import type { Subject, Timetable, TimetableEntry, Weekday } from "@/types";
 
-// Marker suffixes for the second teacher, distinguishing LiV attachment categories
-// from regular double staffing: (M) mentor-accompanied EU hour, (H) Hospitation,
-// (A) Unterricht unter Anleitung.
+// Marker suffixes for the second teacher, distinguishing trainee attachment categories
+// from regular double staffing: (M) mentor-accompanied independent hour, (H) observation,
+// (A) guided lesson.
 const KIND_SUFFIX: Record<string, string> = {
-  eu_mentor: " (M)",
-  hospitation: " (H)",
-  anleitung: " (A)",
+  mentored: " (M)",
+  observation: " (H)",
+  guided: " (A)",
   normal: "",
 };
 const KIND_LABEL: Record<string, string> = {
-  eu_mentor: "Begleitung",
-  hospitation: "Hospitation",
-  anleitung: "Anleitung",
+  mentored: "Begleitung",
+  observation: "Hospitation",
+  guided: "Anleitung",
   normal: "",
 };
 const secondLabel = (e: TimetableEntry) =>

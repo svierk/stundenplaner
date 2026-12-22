@@ -16,10 +16,10 @@ import {
 // moving and swapping lessons (simulated annealing). Two ideas make it effective:
 //   - Lessons that must happen together (partner subjects, coupled classes) form one
 //     package from the start and are always moved as a whole.
-//   - The mentor hour, Anleitung and Hospitation of a LiV are planned along with the
+//   - The mentor hour, guided lessons and observation of a trainee are planned along with the
 //     lessons instead of being squeezed in afterwards.
 
-/** Demand of one class in one subject. `fixedTeacherId` marks hours only a LiV may teach. */
+/** Demand of one class in one subject. `fixedTeacherId` marks hours only a trainee may teach. */
 export interface SearchAssignment {
   cls: SchoolClass;
   subject: Subject;
@@ -44,7 +44,7 @@ interface SearchInput {
   subjects: Subject[];
   gradeLevelConfigs: GradeLevelConfig[];
   assignments: SearchAssignment[];
-  /** `${class_id}-${subject_id}` → teacher who should take the hours a LiV leaves over. */
+  /** `${class_id}-${subject_id}` → teacher who should take the hours a trainee leaves over. */
   substitutes: Map<string, number>;
 }
 
@@ -93,7 +93,7 @@ interface Lesson {
   pack: Package;
 }
 
-/** Second teacher required by the LiV configuration. */
+/** Second teacher required by the trainee configuration. */
 interface Companion {
   teacher: number;
   kind: DoubleStaffKind;
@@ -546,9 +546,9 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
   function buildPackages(): { packages: Package[]; roles: Role[]; companions: Companion[] } {
     const packages: Package[] = [];
     const roles: Role[] = [];
-    const regularTeachers = teachers.filter((t) => !t.is_liv && effectiveHours(t) > 0);
+    const regularTeachers = teachers.filter((t) => !t.is_trainee && effectiveHours(t) > 0);
 
-    // One list entry per hour; hours of a LiV come first
+    // One list entry per hour; hours of a trainee come first
     const hoursOf = (classId: number, subjectId: number): SearchAssignment[] =>
       assignments
         .filter((a) => a.cls.id === classId && a.subject.id === subjectId)
@@ -628,7 +628,7 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
       packages.push(pack);
     };
 
-    // Simultaneous lessons need different teachers, e.g. when a LiV teaches both partner subjects
+    // Simultaneous lessons need different teachers, e.g. when a trainee teaches both partner subjects
     const findCounterpart = (candidates: Lesson[], together: Lesson[]): Lesson | undefined =>
       candidates.find((l) => l.fixedTeacher < 0 || !together.some((o) => o.fixedTeacher === l.fixedTeacher)) ?? candidates[0];
 
@@ -707,9 +707,9 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
   function assignInitialTeachers(roles: Role[]) {
     const left = [...capacity];
     for (const t of teachers) {
-      for (const cfg of t.liv_subjects) {
+      for (const cfg of t.training_subjects) {
         const mentor = cfg.mentor_teacher_id === null ? undefined : teacherIndex.get(cfg.mentor_teacher_id);
-        if (t.is_liv && mentor !== undefined) left[mentor]--;
+        if (t.is_trainee && mentor !== undefined) left[mentor]--;
       }
     }
     const choice = (r: Role) => r.preferred.length || Infinity;
@@ -736,16 +736,16 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
         companions.push(created);
       }
     };
-    teachers.forEach((liv, teacher) => {
-      if (!liv.is_liv) return;
-      for (const cfg of liv.liv_subjects) {
+    teachers.forEach((trainee, teacher) => {
+      if (!trainee.is_trainee) return;
+      for (const cfg of trainee.training_subjects) {
         const mentor = cfg.mentor_teacher_id === null ? undefined : teacherIndex.get(cfg.mentor_teacher_id);
         if (mentor === undefined) continue;
         const own = lessons.filter((l) => l.subject === subjectIndex.get(cfg.subject_id));
         const regular = own.filter((l) => l.role);
-        add(1, { teacher: mentor, kind: "eu_mentor", hosts: own.filter((l) => l.fixedTeacher === teacher), hostTeacher: -1 });
-        add(cfg.anleitung_hours, { teacher, kind: "anleitung", hosts: regular, hostTeacher: mentor });
-        add(cfg.hospitation_hours, { teacher, kind: "hospitation", hosts: regular, hostTeacher: -1 });
+        add(1, { teacher: mentor, kind: "mentored", hosts: own.filter((l) => l.fixedTeacher === teacher), hostTeacher: -1 });
+        add(cfg.guided_hours, { teacher, kind: "guided", hosts: regular, hostTeacher: mentor });
+        add(cfg.observation_hours, { teacher, kind: "observation", hosts: regular, hostTeacher: -1 });
       }
     });
     return companions;
