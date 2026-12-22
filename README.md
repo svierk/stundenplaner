@@ -6,7 +6,7 @@ Eine Desktop-Anwendung zur automatischen Erstellung von Wochenstundenplänen fü
 
 ## Vorschau
 
-<img src="./preview.png" alt="preview" width="700">
+<img src="./preview.webp" alt="preview" width="700">
 
 ## Funktionen
 
