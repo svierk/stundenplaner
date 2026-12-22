@@ -1,4 +1,4 @@
-import type { Teacher, Subject, Weekday, GradeLevel } from "@/types";
+import type { Teacher, SchoolClass, Subject, Weekday, GradeLevel } from "@/types";
 
 export function slotKey(day: Weekday, slot: number): string {
   return `${day}-${slot}`;
@@ -75,4 +75,59 @@ export function needsBoundary(subject: Subject, gradeLevel: GradeLevel): boolean
   return isAgAssignment(subject, gradeLevel)
     ? !(subject.allowed_days.length > 0 && subject.allowed_slots.length > 0)
     : subject.must_be_boundary;
+}
+
+export function arePartners(a: Subject, b: Subject): boolean {
+  return a.parallel_partner_subject_ids.includes(b.id) || b.parallel_partner_subject_ids.includes(a.id);
+}
+
+export function prefersDoublePeriods(subject: Subject, gradeLevel: GradeLevel): boolean {
+  if (subject.no_double_periods || subject.no_repeat_per_day) return false;
+  return !!subject.grade_configs.find((g) => g.grade_level === gradeLevel)?.prefer_double_periods;
+}
+
+function weeklyHours(subject: Subject, cls: SchoolClass): number {
+  if (subject.excluded_class_ids.includes(cls.id)) return 0;
+  if (subject.coupled_class_ids.length > 0 && !subject.coupled_class_ids.includes(cls.id)) return 0;
+  return subject.grade_configs.find((g) => g.grade_level === cls.grade_level)?.hours_per_week ?? 0;
+}
+
+/**
+ * Subjects that split a class, e.g. Religion, Philosophie and Kath. Religion: every child
+ * attends only one of them. Maps each such subject to the others of its group. A partner
+ * with fewer hours does not split the lesson: Deutsch is for everyone, although some
+ * children leave it for LMS. AGs are left out.
+ */
+export function getSplitGroups(cls: SchoolClass, subjects: Subject[]): Map<number, number[]> {
+  const groups = new Map<number, number[]>();
+  const regular = subjects.filter((s) => !isAgAssignment(s, cls.grade_level));
+  for (const subject of regular) {
+    const hours = weeklyHours(subject, cls);
+    if (hours === 0) continue;
+    const others = regular.filter((s) => s !== subject && arePartners(s, subject) && weeklyHours(s, cls) >= hours);
+    if (others.length > 0) groups.set(subject.id, others.map((s) => s.id));
+  }
+  return groups;
+}
+
+/**
+ * Number of lessons every child of a class has on a day at least. `slots` lists the
+ * subjects of each slot. Lessons of split subjects only count as far as each child has
+ * one of them, no matter whether they take place at the same time.
+ */
+export function countLessonsPerChild(slots: number[][], splitGroups: Map<number, number[]>): number {
+  let lessons = 0;
+  const attended = new Map<number, number>();
+  for (const slot of slots) {
+    if (slot.some((id) => !splitGroups.has(id))) lessons++;
+    else for (const id of new Set(slot)) attended.set(id, (attended.get(id) ?? 0) + 1);
+  }
+  const done = new Set<number>();
+  for (const id of attended.keys()) {
+    if (done.has(id)) continue;
+    const group = [id, ...splitGroups.get(id)!];
+    for (const member of group) done.add(member);
+    lessons += Math.min(...group.map((member) => attended.get(member) ?? 0));
+  }
+  return lessons;
 }

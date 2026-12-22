@@ -11,7 +11,9 @@ import type {
 } from "@/types";
 import {
   canTeachSubject,
+  countLessonsPerChild,
   effectiveHours,
+  getSplitGroups,
   getSubjectAllowedDays,
   getSubjectAllowedSlots,
   isAgAssignment,
@@ -160,6 +162,9 @@ type Strategy = "search" | "random";
 // How much a problem counts when comparing attempts. A missing lesson or a broken rule
 // must never be traded for a merely less convenient plan. Short days count per missing hour.
 const PENALTY = { unplacedHour: 10, brokenRule: 10, hourBelowDayMinimum: 10, trainee: 3, notParallel: 1 };
+
+// What makes a second teacher's hour less suitable
+const DOUBLE_STAFFING_COST = { lastResort: 1000, freePeriod: 50, newDay: 10, priority: 5 };
 
 // Returns null if the attempt cannot beat `penaltyLimit`, the best penalty so far.
 function _runScheduler(
@@ -2201,9 +2206,16 @@ function _runScheduler(
   const isMovable = (unit: LessonUnit) =>
     unit.lessons.every((e) => subjectById.get(e.subject_id)!.coupled_class_ids.length === 0);
   const minHoursOf = (cls: SchoolClass) => minHoursPerDayByGrade.get(cls.grade_level) ?? 4;
-  // Lessons that count towards the day minimum (AGs do not).
+  // Lessons that count towards the day minimum: AGs do not, and Religion or Philosophie
+  // only as far as every child has one of them that day.
+  const splitGroupsByClass = new Map(classes.map((c) => [c.id, getSplitGroups(c, subjects)]));
   const countRegularHours = (units: LessonUnit[], day: Weekday) =>
-    units.filter((u) => u.day === day && !u.lessons.every(isAgEntry)).length;
+    units.length === 0
+      ? 0
+      : countLessonsPerChild(
+          units.filter((u) => u.day === day).map((u) => u.lessons.filter((e) => !isAgEntry(e)).map((e) => e.subject_id)),
+          splitGroupsByClass.get(units[0].classId)!,
+        );
   const isTeacherFreeFor = (unit: LessonUnit, day: Weekday, slot: number, freed: Set<string>) =>
     unit.lessons.every((e) => {
       const state = teacherStates.get(e.teacher_id)!;
@@ -2277,7 +2289,7 @@ function _runScheduler(
       (u) =>
         u.day !== day &&
         isMovable(u) &&
-        !u.lessons.every(isAgEntry) &&
+        countRegularHours([...units, { ...u, day }], day) > countRegularHours(units, day) &&
         countRegularHours(units, u.day) > minHoursOf(cls),
     );
     for (const donor of shuffle(donors)) {
@@ -2322,8 +2334,7 @@ function _runScheduler(
   // Emit warnings for whatever repair and backtracking could not resolve.
   emitUnplacedWarnings();
 
-  // Warn about days where the non-AG lesson count is below the grade-level minimum.
-  // AG lessons are excluded from the minimum requirement.
+  // Warn about days on which some children have fewer lessons than the grade-level minimum.
   const dayNames = ['', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag'];
   for (const { cls } of classStates.values()) {
     const gradeMin = minHoursOf(cls);
@@ -2332,8 +2343,9 @@ function _runScheduler(
     for (const day of ALL_DAYS) {
       const hours = countRegularHours(units, day);
       if (hours < gradeMin) {
+        const isSplit = units.some((u) => u.day === day && u.lessons.some((e) => splitGroupsByClass.get(cls.id)!.has(e.subject_id)));
         warn(
-          `Klasse "${cls.name}", ${dayNames[day]}: nur ${hours} Stunde(n) geplant — Minimum für Klassenstufe ${cls.grade_level} ist ${gradeMin}.`,
+          `Klasse "${cls.name}", ${dayNames[day]}: nur ${hours} Stunde(n) ${isSplit ? "für alle Kinder " : ""}geplant — Minimum für Klassenstufe ${cls.grade_level} ist ${gradeMin}.`,
           PENALTY.hourBelowDayMinimum * (gradeMin - hours),
         );
       }
@@ -2599,6 +2611,7 @@ function _assignTraineeAttachments(
 
 // Turns remaining teacher capacity into second teachers. Subjects in
 // `lastResortSubjectIds` are only considered once no other lesson can use the capacity.
+// Hours go where they fill a free period of the teacher, or at least create none.
 function _assignDoubleStaffing(
   entries: Omit<TimetableEntry, "id" | "timetable_id">[],
   teachers: Teacher[],
@@ -2613,53 +2626,115 @@ function _assignDoubleStaffing(
     if (!lessons.has(key)) lessons.set(key, []);
     lessons.get(key)!.push(entry);
   }
-  const isLastResort = (lesson: typeof entries) => lastResortSubjectIds.has(lesson[0].subject_id);
-  const ordered = [...lessons.values()].sort((a, b) => Number(isLastResort(a)) - Number(isLastResort(b)));
+  const open = shuffle([...lessons.values()].filter((lesson) => !lesson.some((e) => e.is_double_staffed)));
 
-  for (const lesson of ordered) {
-    if (lesson.some((e) => e.is_double_staffed)) continue;
-    const entry = lesson[0];
+  interface Option {
+    lesson: typeof entries;
+    state: TeacherState;
+    cost: number; // without free periods
+  }
+  const options: Option[] = [];
+  for (const lesson of open) {
+    const { teacher_id, subject_id, class_id, day, slot } = lesson[0];
+    for (const t of teachers) {
+      if (t.id === teacher_id || !canTeachSubject(t, subject_id)) continue;
+      if (!isTeacherAvailableOnDay(t, day) || !isTeacherAvailableAtSlot(t, slot)) continue;
+      const cost =
+        (lastResortSubjectIds.has(subject_id) ? DOUBLE_STAFFING_COST.lastResort : 0) +
+        teacherSubjectPriority(t, subject_id, class_id) * DOUBLE_STAFFING_COST.priority;
+      options.push({ lesson, state: teacherStates.get(t.id)!, cost });
+    }
+  }
+  const chosen = new Map<typeof entries, Option>();
+  const keyOf = (o: Option) => slotKey(o.lesson[0].day, o.lesson[0].slot);
+  const isPossible = (o: Option) => !chosen.has(o.lesson) && !o.state.busySlots.has(keyOf(o));
+  const add = (o: Option) => {
+    chosen.set(o.lesson, o);
+    o.state.busySlots.add(keyOf(o));
+  };
+  const remove = (o: Option) => {
+    chosen.delete(o.lesson);
+    o.state.busySlots.delete(keyOf(o));
+  };
+  // Change in cost if the teacher takes the lesson as well
+  const costOf = (o: Option): number => {
+    const before = countTeacherFreePeriods(o.state);
+    const isNewDay = teacherSlotGapScore(o.state, o.lesson[0].day, o.lesson[0].slot) === 1;
+    o.state.busySlots.add(keyOf(o));
+    const after = countTeacherFreePeriods(o.state);
+    o.state.busySlots.delete(keyOf(o));
+    return o.cost + (after - before) * DOUBLE_STAFFING_COST.freePeriod + (isNewDay ? DOUBLE_STAFFING_COST.newDay : 0);
+  };
+  const cheapest = (candidates: Option[]) => {
+    let best: { option: Option; cost: number } | null = null;
+    for (const option of candidates) {
+      const cost = costOf(option);
+      if (!best || cost < best.cost) best = { option, cost };
+    }
+    return best;
+  };
 
-    const availableTeachers = teachers
-      .filter((t) => {
-        if (t.id === entry.teacher_id) return false;
-        if (!canTeachSubject(t, entry.subject_id)) return false;
-        const ts = teacherStates.get(t.id)!;
-        if (ts.assignedHours >= effectiveHours(t)) return false;
-        if (!isTeacherAvailableOnDay(t, entry.day)) return false;
-        if (!isTeacherAvailableAtSlot(t, entry.slot)) return false;
-        if (ts.busySlots.has(slotKey(entry.day, entry.slot))) return false;
-        return true;
-      })
-      .sort((a, b) => {
-        const prioA = teacherSubjectPriority(a, entry.subject_id, entry.class_id);
-        const prioB = teacherSubjectPriority(b, entry.subject_id, entry.class_id);
-        if (prioA !== prioB) return prioA - prioB;
-        const gapA = teacherSlotGapScore(teacherStates.get(a.id)!, entry.day as Weekday, entry.slot);
-        const gapB = teacherSlotGapScore(teacherStates.get(b.id)!, entry.day as Weekday, entry.slot);
-        if (gapA !== gapB) return gapA - gapB;
-        // Fairness: prefer teachers who have received fewer double-staffing hours so far,
-        // normalised by capacity so part-time teachers are treated proportionally.
-        const stateA = teacherStates.get(a.id)!;
-        const stateB = teacherStates.get(b.id)!;
-        const doubleRatioA = stateA.doubleHours / (effectiveHours(a) || 1);
-        const doubleRatioB = stateB.doubleHours / (effectiveHours(b) || 1);
-        return doubleRatioA - doubleRatioB;
-      });
+  const byTeacher = new Map<TeacherState, Option[]>();
+  for (const o of options) byTeacher.set(o.state, [...(byTeacher.get(o.state) ?? []), o]);
+  // Teachers take turns, those with the most hours left in proportion to their hours first
+  const openShare = (s: TeacherState) => (effectiveHours(s.teacher) - s.assignedHours) / (effectiveHours(s.teacher) || 1);
+  let waiting = [...byTeacher.keys()];
+  while (waiting.length > 0) {
+    waiting = waiting.filter((s) => s.assignedHours < effectiveHours(s.teacher)).sort((a, b) => openShare(b) - openShare(a));
+    const state = waiting[0];
+    if (!state) break;
+    const next = cheapest(byTeacher.get(state)!.filter(isPossible));
+    if (!next) {
+      waiting.shift();
+      continue;
+    }
+    add(next.option);
+    state.assignedHours++;
+    state.doubleHours++;
+  }
 
-    if (availableTeachers.length > 0) {
-      const secondTeacher = availableTeachers[0];
-      const ts = teacherStates.get(secondTeacher.id)!;
-      for (const e of lesson) {
-        e.is_double_staffed = true;
-        e.second_teacher_id = secondTeacher.id;
-        e.second_teacher_abbreviation = secondTeacher.abbreviation;
-        e.second_teacher_name = `${secondTeacher.first_name} ${secondTeacher.last_name}`;
-        e.second_teacher_kind = "normal";
+  // The first choices did not know the later ones: move hours as long as that helps,
+  // also by taking a lesson over from another teacher who finds a different one.
+  for (let round = 0, improved = true; improved && round < 20; round++) {
+    improved = false;
+    for (const current of [...chosen.values()]) {
+      if (chosen.get(current.lesson) !== current) continue;
+      remove(current);
+      const currentCost = costOf(current);
+      let bestChange: { taken: Option; replaced?: Option; replacement?: Option; cost: number } = { taken: current, cost: currentCost };
+      for (const option of byTeacher.get(current.state)!) {
+        if (option.state.busySlots.has(keyOf(option))) continue;
+        const holder = chosen.get(option.lesson);
+        if (!holder) {
+          const cost = costOf(option);
+          if (cost < bestChange.cost) bestChange = { taken: option, cost };
+          continue;
+        }
+        remove(holder);
+        const saved = costOf(holder);
+        const own = costOf(option);
+        add(option);
+        const other = cheapest(byTeacher.get(holder.state)!.filter(isPossible));
+        remove(option);
+        add(holder);
+        const cost = other ? own + other.cost - saved : Infinity;
+        if (other && cost < bestChange.cost) bestChange = { taken: option, replaced: holder, replacement: other.option, cost };
       }
-      ts.assignedHours++;
-      ts.doubleHours++;
-      ts.busySlots.add(slotKey(entry.day, entry.slot));
+      if (bestChange.replaced) remove(bestChange.replaced);
+      add(bestChange.taken);
+      if (bestChange.replacement) add(bestChange.replacement);
+      if (bestChange.taken !== current) improved = true;
+    }
+  }
+
+  for (const { lesson, state } of chosen.values()) {
+    const { teacher } = state;
+    for (const e of lesson) {
+      e.is_double_staffed = true;
+      e.second_teacher_id = teacher.id;
+      e.second_teacher_abbreviation = teacher.abbreviation;
+      e.second_teacher_name = `${teacher.first_name} ${teacher.last_name}`;
+      e.second_teacher_kind = "normal";
     }
   }
 }

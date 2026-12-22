@@ -7,11 +7,14 @@ Nach diesen Regeln erstellt die App den Stundenplan. Fächer, Klassen und Lehrkr
 ### Klassen
 
 - Für jede Klassenstufe gilt eine Mindest- und eine Höchstzahl an Stunden pro Tag. AGs zählen nicht zur Mindestzahl, aber zur Höchstzahl.
+- Die Mindestzahl gilt für jedes Kind. Liegen Religion, Philosophie und Kath. Religion nicht gleichzeitig, hat ein Teil der Klasse in einer dieser Stunden keinen Unterricht. Solche Stunden zählen deshalb nur, soweit am selben Tag jedes Kind eine davon hat.
 - Klassen haben keine Freistunden, außer es ist für die Klasse ausdrücklich erlaubt.
+- Jede Klasse beginnt möglichst höchstens zweimal pro Woche erst zur 2. Stunde und möglichst nie später.
 
 ### Fächer
 
 - Ein Fach liegt höchstens zweimal direkt hintereinander.
+- Unterrichtet eine Lehrkraft dasselbe Fach zweimal am Tag in einer Klasse, liegen die Stunden möglichst als Doppelstunde direkt hintereinander.
 - Je Fach lässt sich zusätzlich festlegen:
   - erlaubte Wochentage und Stunden
   - keine Doppelstunden
@@ -21,6 +24,7 @@ Nach diesen Regeln erstellt die App den Stundenplan. Fächer, Klassen und Lehrkr
   - gleichzeitig mit einem Partnerfach
   - gemeinsamer Unterricht mehrerer Klassen
   - Doppelbesetzung nur nachrangig
+  - je Klassenstufe: Doppelstunde bevorzugt (ein Wunsch, keine Pflicht)
 - AGs liegen in einer Randstunde, außer Tag und Stunde sind fest vorgegeben.
 
 ### Lehrkräfte
@@ -30,13 +34,14 @@ Nach diesen Regeln erstellt die App den Stundenplan. Fächer, Klassen und Lehrkr
   1. Lehrkräfte, die für das Fach in dieser Klasse vorgesehen sind
   2. Lehrkräfte, die das Fach allgemein unterrichten
   3. als Notlösung alle, denen das Fach nicht verboten ist
-- Freistunden der Lehrkräfte werden möglichst vermieden und Hauptfächer möglichst gleichmäßig verteilt.
+- Freistunden der Lehrkräfte werden möglichst vermieden, auch bei der Verteilung der Doppelbesetzungen, und Hauptfächer möglichst gleichmäßig verteilt.
 - Mehr als zwei Stunden desselben Fachs an einem Tag werden für die Klassen möglichst vermieden.
 
 ### Doppelbesetzung
 
 - Hat eine Lehrkraft nach der Planung noch Stunden übrig, wird sie als zweite Lehrkraft eingesetzt, sofern sie verfügbar ist und das Fach unterrichten darf.
 - Zuerst kommen alle Fächer ohne Einschränkung an die Reihe.
+- Bevorzugt werden Stunden, die eine Freistunde der Lehrkraft füllen oder direkt an ihren Unterricht anschließen.
 - Fächer mit „Doppelbesetzung nur nachrangig" werden erst doppelt besetzt, wenn die übrigen Stunden der Lehrkraft in keinem anderen Fach mehr unterzubringen sind.
 
 ### Lehrkräfte im Vorbereitungsdienst (LiV)
@@ -100,6 +105,7 @@ Nicht gemeldet wird, wenn ein gemeinsam unterrichtetes Fach wie LMS nicht gleich
 | Sport | höchstens einmal am Tag, nicht in der 3. Stunde, nie in zwei Klassen gleichzeitig, nie gleichzeitig mit Frührad |
 | Frührad | nie in zwei Klassen gleichzeitig, gleichzeitig mit Medien |
 | Englisch | höchstens einmal am Tag |
+| Kunst | in Klasse 3 und 4 Doppelstunde bevorzugt (in der App beim Fach anzukreuzen) |
 | LMS | höchstens einmal am Tag, 1a, 1b und 1c gemeinsam, möglichst gleichzeitig mit Deutsch |
 | Religion, Philosophie | Randstunde, gleichzeitig miteinander |
 | Kath. Religion | Donnerstag, 1. Stunde, alle Klassen gemeinsam außer 2a, 3a und 4a |

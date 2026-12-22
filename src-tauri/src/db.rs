@@ -298,6 +298,12 @@ pub fn get_migrations() -> Vec<Migration> {
             ",
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 20,
+            description: "add_prefer_double_periods_to_subject_grade_configs",
+            sql: "ALTER TABLE subject_grade_configs ADD COLUMN prefer_double_periods INTEGER NOT NULL DEFAULT 0;",
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -513,6 +519,15 @@ mod tests {
                 .await
                 .unwrap();
             assert_eq!(trainee, 2);
+            sqlx::raw_sql("INSERT INTO subject_grade_configs (subject_id, grade_level, hours_per_week) VALUES (1, 1, 7)")
+                .execute(&mut conn)
+                .await
+                .unwrap();
+            let prefers_double: i64 = sqlx::query_scalar("SELECT prefer_double_periods FROM subject_grade_configs")
+                .fetch_one(&mut conn)
+                .await
+                .unwrap();
+            assert_eq!(prefers_double, 0);
             let hours: (i64, i64, i64, String) = sqlx::query_as(
                 "SELECT independent_hours, observation_hours, guided_hours, independent_class_ids
                  FROM teacher_training_subjects",
