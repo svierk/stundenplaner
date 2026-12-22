@@ -1,0 +1,73 @@
+# Dependabot keeps this repository's dependencies current on its own:
+#
+#   * npm            - the React application and its tooling
+#   * cargo          - the Tauri backend in src-tauri
+#   * github-actions - every action pinned in .github/workflows (each `uses:`
+#                      reference is pinned to an exact release tag, so an update
+#                      is always an explicit, reviewable change of that pin)
+#
+# All updates - patch, minor and major alike - are grouped into a single pull
+# request per ecosystem and merged autonomously by
+# .github/workflows/dependabot-auto-merge.yml once the required checks pass.
+# The quality gate is therefore the CI of this repository, not a human: keep the
+# required status checks on `main` in sync with what the pipeline actually needs
+# to be safe.
+#
+# Options reference:
+# https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/" # location of package.json / package-lock.json
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(deps-dev)"
+    cooldown:
+      # Let a release settle before adopting it - a compromised or broken
+      # version is usually pulled within a few days. Security updates are not
+      # affected by this.
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      dependencies:
+        applies-to: version-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "cargo"
+    directory: "/src-tauri" # location of Cargo.toml / Cargo.lock
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      cargo:
+        applies-to: version-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "github-actions"
+    directory: "/" # for this ecosystem "/" means .github/workflows
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "05:00"
+      timezone: "Europe/Berlin"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "chore(deps)"
+    cooldown:
+      default-days: 3
+    groups:
+      actions:
+        applies-to: version-updates
+        patterns:
+          - "*"

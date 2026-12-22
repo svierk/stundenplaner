@@ -54,7 +54,7 @@ Alle Daten werden **lokal auf Ihrem Gerät** in einer SQLite-Datenbank gespeiche
 
 ### Voraussetzungen
 
-- [Node.js](https://nodejs.org/) ≥ 18
+- [Node.js](https://nodejs.org/) 26
 - [Rust](https://rustup.rs/) (Stable Toolchain)
 - macOS: Xcode Command Line Tools (`xcode-select --install`)
 - Windows: Microsoft C++ Build Tools + WebView2
