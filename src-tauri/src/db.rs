@@ -1,5 +1,10 @@
+use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+use sqlx::migrate::{Migration as SqlxMigration, MigrationType};
+use sqlx::sqlite::SqliteConnectOptions;
+use sqlx::{Connection, SqlSafeStr, SqliteConnection};
 use tauri::AppHandle;
 use tauri::Manager;
 use tauri_plugin_sql::{Migration, MigrationKind};
@@ -280,6 +285,82 @@ pub fn get_migrations() -> Vec<Migration> {
     ]
 }
 
+/// From this version on, migrations only create missing tables or add columns, so they
+/// can safely be re-applied statement by statement.
+const FIRST_REPEATABLE_VERSION: i64 = 13;
+
+/// Repairs a migration history that no longer matches the schema.
+///
+/// The frontend adds missing tables and columns itself (see `getDb` in
+/// `src/services/database.ts`), so a database can contain the changes of a migration that
+/// was never recorded, or one recorded with an earlier wording. The regular run then stops
+/// with "duplicate column name" or a checksum mismatch and blocks the first database
+/// access. This applies such migrations statement by statement, skips columns that already
+/// exist and records the current checksum. Matching migrations are left untouched.
+pub async fn reconcile_migrations(db_path: &Path) -> Result<(), sqlx::Error> {
+    if !db_path.exists() {
+        return Ok(());
+    }
+    let options = SqliteConnectOptions::new().filename(db_path);
+    let mut conn = SqliteConnection::connect_with(&options).await?;
+
+    let has_history: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations'",
+    )
+    .fetch_one(&mut conn)
+    .await?;
+    if has_history == 0 {
+        return conn.close().await;
+    }
+    let recorded: HashMap<i64, Vec<u8>> =
+        sqlx::query_as::<_, (i64, Vec<u8>)>("SELECT version, checksum FROM _sqlx_migrations")
+            .fetch_all(&mut conn)
+            .await?
+            .into_iter()
+            .collect();
+    // Older databases need the earlier migrations first, which the regular run applies.
+    if !recorded.contains_key(&(FIRST_REPEATABLE_VERSION - 1)) {
+        return conn.close().await;
+    }
+
+    let mut tx = conn.begin().await?;
+    for migration in get_migrations().into_iter().filter(|m| m.version >= FIRST_REPEATABLE_VERSION) {
+        // Same checksum as the plugin computes, otherwise it rejects the history.
+        let checksum = SqlxMigration::new(
+            migration.version,
+            migration.description.into(),
+            MigrationType::ReversibleUp,
+            migration.sql.into_sql_str(),
+            false,
+        )
+        .checksum
+        .to_vec();
+        if recorded.get(&migration.version) == Some(&checksum) {
+            continue;
+        }
+        for statement in migration.sql.split(';').map(str::trim).filter(|s| !s.is_empty()) {
+            match sqlx::raw_sql(statement).execute(&mut *tx).await {
+                Err(e) if e.to_string().contains("duplicate column name") => {}
+                other => {
+                    other?;
+                }
+            }
+        }
+        sqlx::query(
+            "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time)
+             VALUES (?, ?, TRUE, ?, 0)
+             ON CONFLICT(version) DO UPDATE SET checksum = excluded.checksum",
+        )
+        .bind(migration.version)
+        .bind(migration.description)
+        .bind(checksum)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    conn.close().await
+}
+
 fn get_db_path(app: &AppHandle) -> Result<PathBuf, String> {
     let data_dir = app
         .path()
@@ -306,4 +387,92 @@ pub async fn import_database(app: AppHandle, src_path: String) -> Result<(), Str
 pub async fn save_file(path: String, data: Vec<u8>) -> Result<(), String> {
     fs::write(&path, &data).map_err(|e| format!("Fehler beim Speichern: {e}"))?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sqlx::migrate::Migrator;
+    use std::borrow::Cow;
+
+    async fn migrate(conn: &mut SqliteConnection, up_to: i64) -> Result<(), sqlx::migrate::MigrateError> {
+        let migrations: Vec<SqlxMigration> = get_migrations()
+            .into_iter()
+            .filter(|m| m.version <= up_to)
+            .map(|m| {
+                SqlxMigration::new(
+                    m.version,
+                    m.description.into(),
+                    MigrationType::ReversibleUp,
+                    m.sql.into_sql_str(),
+                    false,
+                )
+            })
+            .collect();
+        Migrator { migrations: Cow::Owned(migrations), ..Migrator::DEFAULT }.run_direct(None, conn, false).await
+    }
+
+    async fn open(path: &Path) -> SqliteConnection {
+        let options = SqliteConnectOptions::new().filename(path).create_if_missing(true);
+        SqliteConnection::connect_with(&options).await.unwrap()
+    }
+
+    fn temp_db(name: &str) -> PathBuf {
+        let path = std::env::temp_dir().join(format!("stundenplaner-{name}-{}.db", std::process::id()));
+        let _ = fs::remove_file(&path);
+        path
+    }
+
+    #[test]
+    fn repairs_history_when_columns_already_exist() {
+        tauri::async_runtime::block_on(async {
+            let path = temp_db("reconcile");
+            let mut conn = open(&path).await;
+            migrate(&mut conn, 13).await.unwrap();
+            // Column added by the frontend, never recorded as migration 14
+            sqlx::raw_sql("ALTER TABLE subjects ADD COLUMN no_double_staffing INTEGER NOT NULL DEFAULT 0")
+                .execute(&mut conn)
+                .await
+                .unwrap();
+            assert!(migrate(&mut conn, i64::MAX).await.is_err());
+            // Migration 13 recorded with an earlier wording
+            sqlx::raw_sql("UPDATE _sqlx_migrations SET checksum = x'00' WHERE version = 13")
+                .execute(&mut conn)
+                .await
+                .unwrap();
+
+            reconcile_migrations(&path).await.unwrap();
+
+            // The regular run accepts the repaired history, and repeating is harmless
+            migrate(&mut conn, i64::MAX).await.unwrap();
+            reconcile_migrations(&path).await.unwrap();
+            let last: i64 = sqlx::query_scalar("SELECT MAX(version) FROM _sqlx_migrations")
+                .fetch_one(&mut conn)
+                .await
+                .unwrap();
+            assert_eq!(last, get_migrations().last().unwrap().version);
+            sqlx::query("SELECT is_liv FROM teachers").fetch_all(&mut conn).await.unwrap();
+            conn.close().await.unwrap();
+            fs::remove_file(&path).unwrap();
+        });
+    }
+
+    #[test]
+    fn ignores_missing_database() {
+        let path = temp_db("missing");
+        tauri::async_runtime::block_on(reconcile_migrations(&path)).unwrap();
+        assert!(!path.exists());
+    }
+
+    /// Checks a copy of a real database: STUNDENPLANER_DB=<copy> cargo test -- --ignored
+    #[test]
+    #[ignore]
+    fn repairs_database_copy() {
+        let path = PathBuf::from(std::env::var("STUNDENPLANER_DB").unwrap());
+        tauri::async_runtime::block_on(async {
+            reconcile_migrations(&path).await.unwrap();
+            let mut conn = open(&path).await;
+            migrate(&mut conn, i64::MAX).await.unwrap();
+        });
+    }
 }
