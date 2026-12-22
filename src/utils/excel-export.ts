@@ -4,18 +4,18 @@ import { WEEKDAYS } from "@/types";
 
 const DAY_LABELS = WEEKDAYS.map((w) => w.label);
 
-// Marker suffix for the second teacher: (M) mentor-accompanied EU hour of a LiV,
-// (H) Hospitation, (A) Unterricht unter Anleitung, no suffix for regular double staffing.
+// Marker suffix for the second teacher: (M) mentor-accompanied independent hour of a trainee,
+// (H) observation, (A) guided lesson, no suffix for regular double staffing.
 const KIND_SUFFIX: Record<string, string> = {
-  eu_mentor: " (M)",
-  hospitation: " (H)",
-  anleitung: " (A)",
+  mentored: " (M)",
+  observation: " (H)",
+  guided: " (A)",
   normal: "",
 };
 const KIND_LABEL: Record<string, string> = {
-  eu_mentor: "Begleitung",
-  hospitation: "Hospitation",
-  anleitung: "Anleitung",
+  mentored: "Begleitung",
+  observation: "Hospitation",
+  guided: "Anleitung",
   normal: "Doppelbesetzung",
 };
 
@@ -64,7 +64,7 @@ export function exportTimetableToExcel(
   const teacherRows: string[][] = [["Lehrkraft", "Kürzel", "Std/Wo geplant", "Std/Wo verf.", "Auslastung %"]];
   for (const teacher of teachers) {
     // Count both primary lessons and second-teacher attachments (double staffing,
-    // LiV Hospitation/Anleitung/Begleitung) — all occupy an hour of the teacher's week.
+    // trainee observation, guided lessons and mentoring) — all occupy an hour of the teacher's week.
     // A lesson taught to several classes at once has one entry per class but counts once.
     const assigned = new Set(
       timetable.entries
@@ -87,7 +87,7 @@ export function exportTimetableToExcel(
 
   // ── Teacher timetable sheet ───────────────────────────────────────────────
   for (const teacher of teachers) {
-    // Include second-teacher attachments so LiVs (and double-staffed regular teachers)
+    // Include second-teacher attachments so trainees (and double-staffed regular teachers)
     // get a complete personal plan.
     const teacherEntries = timetable.entries.filter(
       (e) => e.teacher_id === teacher.id || (e.is_double_staffed && e.second_teacher_id === teacher.id),

@@ -21,7 +21,7 @@ Eine Desktop-Anwendung zur automatischen Erstellung von Wochenstundenplänen fü
   - Keine Doppelstunden und kein Parallelunterricht (auch fächerübergreifend)
   - Doppelbesetzung aus der Restkapazität der Lehrkräfte (pro Fach als nachrangig einstellbar)
   - Minimierung von Freistunden im Klassenprogramm
-  - Alle Regeln im Detail: [Regelwerk](docs/regelwerk.md)
+  - Alle Regeln im Detail: [Regelwerk](docs/scheduling-rules.md)
 - **Excel-Export** – Klassenweise Stundenplandateien sowie Lehrkraftübersicht und individuelle Lehrkraftpläne
 - **Datenbankimport/-export** – Vollständige SQLite-Datenbanksicherung und -wiederherstellung
 
@@ -115,7 +115,7 @@ stundenplaner/
 │   ├── types/                    # TypeScript-Typen & Konstanten
 │   └── utils/                    # Planungsalgorithmus & Excel-Export
 ├── docs/
-│   └── regelwerk.md              # Planungsregeln und aktuelle Konfiguration
+│   └── scheduling-rules.md       # Planungsregeln und aktuelle Konfiguration
 ├── src-tauri/                    # Rust/Tauri-Backend
 │   ├── src/
 │   │   ├── lib.rs                # Tauri-App-Setup & Plugin-Registrierung

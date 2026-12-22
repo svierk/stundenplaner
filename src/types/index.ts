@@ -77,20 +77,21 @@ export interface AllowedSubjectEntry {
   class_ids: number[]; // empty = unrestricted (any class)
 }
 
-// LiV (Lehrkraft im Vorbereitungsdienst): one config per Ausbildungsfach (exactly two per LiV).
-// The LiV's weekly hours subdivide per subject into three categories:
-//   eu_hours          – eigenverantwortlicher Unterricht (taught independently in eu_class_ids)
-//   hospitation_hours – LiV observes any other teacher's lessons in this subject
-//   anleitung_hours   – LiV joins the mentor's lessons in this subject (Unterricht unter Anleitung)
-// If the demand of eu_class_ids exceeds eu_hours, substitute_teacher_id covers the leftover hours.
-export interface LivSubjectConfig {
+// Trainee teacher (German: LiV, Lehrkraft im Vorbereitungsdienst): one config per training
+// subject (exactly two per trainee). The weekly hours subdivide per subject into:
+//   independent_hours – taught alone in independent_class_ids (eigenverantwortlicher Unterricht, EU)
+//   observation_hours – observes any other teacher's lessons in this subject (Hospitation)
+//   guided_hours      – joins the mentor's lessons in this subject (Unterricht unter Anleitung)
+// If the demand of independent_class_ids exceeds independent_hours, substitute_teacher_id
+// covers the leftover hours.
+export interface TrainingSubjectConfig {
   subject_id: number;
   mentor_teacher_id: number | null;
   substitute_teacher_id: number | null;
-  eu_hours: number;
-  hospitation_hours: number;
-  anleitung_hours: number;
-  eu_class_ids: number[];
+  independent_hours: number;
+  observation_hours: number;
+  guided_hours: number;
+  independent_class_ids: number[];
 }
 
 export interface Teacher {
@@ -111,8 +112,8 @@ export interface Teacher {
   additional_duty_hours: number;
   has_free_slots: boolean;
   free_slots: number[];
-  is_liv: boolean;
-  liv_subjects: LivSubjectConfig[];
+  is_trainee: boolean;
+  training_subjects: TrainingSubjectConfig[];
 }
 
 export interface TeacherFormData {
@@ -130,8 +131,8 @@ export interface TeacherFormData {
   additional_duty_hours: number;
   has_free_slots: boolean;
   free_slots: number[];
-  is_liv: boolean;
-  liv_subjects: LivSubjectConfig[];
+  is_trainee: boolean;
+  training_subjects: TrainingSubjectConfig[];
 }
 
 // ─── Grade level config ───────────────────────────────────────────────────────
@@ -162,10 +163,10 @@ export interface ClassFormData {
 
 // Category of a second-teacher attachment on an entry:
 //   normal      – generic capacity-filling double staffing
-//   eu_mentor   – mandatory mentor-accompanied EU lesson of a LiV
-//   hospitation – LiV observing another teacher's lesson
-//   anleitung   – LiV joining the mentor's lesson (Unterricht unter Anleitung)
-export type DoubleStaffKind = "normal" | "eu_mentor" | "hospitation" | "anleitung";
+//   mentored    – mandatory independent lesson of a trainee accompanied by the mentor
+//   observation – trainee observing another teacher's lesson
+//   guided      – trainee joining the mentor's lesson
+export type DoubleStaffKind = "normal" | "mentored" | "observation" | "guided";
 
 export interface TimetableEntry {
   id: number;

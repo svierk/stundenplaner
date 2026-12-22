@@ -31,6 +31,7 @@ Nach diesen Regeln erstellt die App den Stundenplan. Fächer, Klassen und Lehrkr
   2. Lehrkräfte, die das Fach allgemein unterrichten
   3. als Notlösung alle, denen das Fach nicht verboten ist
 - Freistunden der Lehrkräfte werden möglichst vermieden und Hauptfächer möglichst gleichmäßig verteilt.
+- Mehr als zwei Stunden desselben Fachs an einem Tag werden für die Klassen möglichst vermieden.
 
 ### Doppelbesetzung
 
@@ -45,9 +46,16 @@ Nach diesen Regeln erstellt die App den Stundenplan. Fächer, Klassen und Lehrkr
 - Dazu kommen Hospitationen und Unterricht unter Anleitung im eingestellten Umfang.
 - Diese Stunden werden vor den übrigen Doppelbesetzungen vergeben.
 
+## So entsteht der Plan
+
+1. Stunden, die zusammengehören, werden zu Paketen verbunden, zum Beispiel Religion mit Philosophie oder LMS mit den Deutschstunden der beteiligten Klassen. Die begleiteten Stunden, Hospitationen und Anleitungen der LiV werden von Anfang an mitgeplant.
+2. Aus einem groben Startplan entsteht durch viele kleine Änderungen Schritt für Schritt ein besserer: Stunden verschieben, Stunden tauschen, Lehrkräfte wechseln. Verletzte Regeln wiegen dabei immer schwerer als Wünsche wie wenige Freistunden für Lehrkräfte.
+3. Bleiben nach zwei Durchläufen Warnungen übrig, probiert die App zusätzlich bis zu 1000 zufällige Reihenfolgen und nimmt den besten Plan.
+4. Zum Schluss werden übrige Stunden der Lehrkräfte als Doppelbesetzung verteilt.
+
 ## Wenn nicht alles gleichzeitig möglich ist
 
-Die App berechnet bis zu 1000 Varianten und wählt die beste. Was sie nicht einhalten kann, steht als Warnung am Stundenplan. Am schwersten wiegen:
+Was die App nicht einhalten kann, steht als Warnung am Stundenplan. Am schwersten wiegen:
 
 1. nicht eingeplante Stunden, verletzte Klassen- und Fachregeln sowie zu kurze Schultage (je fehlender Stunde)
 2. fehlende LiV-Stunden

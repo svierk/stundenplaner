@@ -24,7 +24,7 @@ import type {
   SchoolClass,
   Weekday,
   AllowedSubjectEntry,
-  LivSubjectConfig,
+  TrainingSubjectConfig,
 } from "@/types";
 import { WEEKDAYS } from "@/types";
 
@@ -38,15 +38,15 @@ interface TeacherFormProps {
   teachers: Teacher[];
 }
 
-function emptyLivConfig(): LivSubjectConfig {
+function emptyTrainingConfig(): TrainingSubjectConfig {
   return {
     subject_id: 0,
     mentor_teacher_id: null,
     substitute_teacher_id: null,
-    eu_hours: 1,
-    hospitation_hours: 0,
-    anleitung_hours: 0,
-    eu_class_ids: [],
+    independent_hours: 1,
+    observation_hours: 0,
+    guided_hours: 0,
+    independent_class_ids: [],
   };
 }
 
@@ -161,7 +161,7 @@ function ForbiddenSubjectSelect({
   );
 }
 
-function LivSubjectConfigEditor({
+function TrainingSubjectConfigEditor({
   title,
   config,
   subjects,
@@ -171,19 +171,19 @@ function LivSubjectConfigEditor({
   onChange,
 }: {
   title: string;
-  config: LivSubjectConfig;
+  config: TrainingSubjectConfig;
   subjects: Subject[];
   classes: SchoolClass[];
   mentorCandidates: Teacher[];
   otherSubjectId: number;
-  onChange: (cfg: LivSubjectConfig) => void;
+  onChange: (cfg: TrainingSubjectConfig) => void;
 }) {
-  const toggleEuClass = (classId: number) => {
+  const toggleIndependentClass = (classId: number) => {
     onChange({
       ...config,
-      eu_class_ids: config.eu_class_ids.includes(classId)
-        ? config.eu_class_ids.filter((c) => c !== classId)
-        : [...config.eu_class_ids, classId],
+      independent_class_ids: config.independent_class_ids.includes(classId)
+        ? config.independent_class_ids.filter((c) => c !== classId)
+        : [...config.independent_class_ids, classId],
     });
   };
 
@@ -260,8 +260,8 @@ function LivSubjectConfigEditor({
             type="number"
             min={1}
             max={20}
-            value={config.eu_hours}
-            onChange={(e) => onChange({ ...config, eu_hours: Number(e.target.value) })}
+            value={config.independent_hours}
+            onChange={(e) => onChange({ ...config, independent_hours: Number(e.target.value) })}
           />
         </div>
         <div className="space-y-1.5">
@@ -270,8 +270,8 @@ function LivSubjectConfigEditor({
             type="number"
             min={0}
             max={20}
-            value={config.hospitation_hours}
-            onChange={(e) => onChange({ ...config, hospitation_hours: Number(e.target.value) })}
+            value={config.observation_hours}
+            onChange={(e) => onChange({ ...config, observation_hours: Number(e.target.value) })}
           />
         </div>
         <div className="space-y-1.5">
@@ -280,8 +280,8 @@ function LivSubjectConfigEditor({
             type="number"
             min={0}
             max={20}
-            value={config.anleitung_hours}
-            onChange={(e) => onChange({ ...config, anleitung_hours: Number(e.target.value) })}
+            value={config.guided_hours}
+            onChange={(e) => onChange({ ...config, guided_hours: Number(e.target.value) })}
           />
         </div>
       </div>
@@ -292,8 +292,8 @@ function LivSubjectConfigEditor({
           {classes.map((c) => (
             <label key={c.id} className="flex items-center gap-1.5 cursor-pointer text-sm">
               <Checkbox
-                checked={config.eu_class_ids.includes(c.id)}
-                onCheckedChange={() => toggleEuClass(c.id)}
+                checked={config.independent_class_ids.includes(c.id)}
+                onCheckedChange={() => toggleIndependentClass(c.id)}
               />
               <span>{c.name}</span>
             </label>
@@ -324,34 +324,34 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
   const [additionalDutyHours, setAdditionalDutyHours] = useState(initial?.additional_duty_hours ?? 1);
   const [hasFreeSlots, setHasFreeSlots] = useState(initial?.has_free_slots ?? false);
   const [freeSlots, setFreeSlots] = useState<number[]>(initial?.free_slots ?? []);
-  const [isLiv, setIsLiv] = useState(initial?.is_liv ?? false);
-  const [livSubjects, setLivSubjects] = useState<LivSubjectConfig[]>(
-    initial?.liv_subjects?.length === 2 ? initial.liv_subjects : [emptyLivConfig(), emptyLivConfig()],
+  const [isTrainee, setIsTrainee] = useState(initial?.is_trainee ?? false);
+  const [trainingSubjects, setTrainingSubjects] = useState<TrainingSubjectConfig[]>(
+    initial?.training_subjects?.length === 2 ? initial.training_subjects : [emptyTrainingConfig(), emptyTrainingConfig()],
   );
   const [saving, setSaving] = useState(false);
 
-  // Mentors/substitutes must be regular teachers (not LiVs) and not the teacher being edited.
-  const mentorCandidates = teachers.filter((t) => !t.is_liv && t.id !== initial?.id);
+  // Mentors/substitutes must be regular teachers (not trainees) and not the teacher being edited.
+  const mentorCandidates = teachers.filter((t) => !t.is_trainee && t.id !== initial?.id);
 
-  const livBudgetSum = livSubjects.reduce(
-    (sum, c) => sum + c.eu_hours + c.hospitation_hours + c.anleitung_hours,
+  const traineeBudgetSum = trainingSubjects.reduce(
+    (sum, c) => sum + c.independent_hours + c.observation_hours + c.guided_hours,
     0,
   );
-  const livAvailableHours = hoursPerWeek - (hasAdditionalDuty ? additionalDutyHours : 0);
-  const livErrors: string[] = [];
-  if (isLiv) {
-    if (livSubjects.some((c) => !c.subject_id)) livErrors.push("Beide Ausbildungsfächer müssen gewählt sein.");
-    if (livSubjects[0].subject_id && livSubjects[0].subject_id === livSubjects[1].subject_id)
-      livErrors.push("Die beiden Ausbildungsfächer müssen verschieden sein.");
-    if (livSubjects.some((c) => c.mentor_teacher_id === null))
-      livErrors.push("Für beide Fächer muss eine Ausbildungslehrkraft gewählt sein.");
-    if (livSubjects.some((c) => c.eu_hours < 1))
-      livErrors.push("Je Fach ist mindestens 1 Stunde eigenverantwortlicher Unterricht erforderlich.");
-    if (livSubjects.some((c) => c.subject_id && c.eu_class_ids.length === 0))
-      livErrors.push("Je Fach muss mindestens eine EU-Klasse gewählt sein.");
-    if (livBudgetSum > livAvailableHours)
-      livErrors.push(
-        `Summe der LiV-Stundenbudgets (${livBudgetSum}) übersteigt die verfügbaren Stunden (${livAvailableHours}).`,
+  const traineeAvailableHours = hoursPerWeek - (hasAdditionalDuty ? additionalDutyHours : 0);
+  const traineeErrors: string[] = [];
+  if (isTrainee) {
+    if (trainingSubjects.some((c) => !c.subject_id)) traineeErrors.push("Beide Ausbildungsfächer müssen gewählt sein.");
+    if (trainingSubjects[0].subject_id && trainingSubjects[0].subject_id === trainingSubjects[1].subject_id)
+      traineeErrors.push("Die beiden Ausbildungsfächer müssen verschieden sein.");
+    if (trainingSubjects.some((c) => c.mentor_teacher_id === null))
+      traineeErrors.push("Für beide Fächer muss eine Ausbildungslehrkraft gewählt sein.");
+    if (trainingSubjects.some((c) => c.independent_hours < 1))
+      traineeErrors.push("Je Fach ist mindestens 1 Stunde eigenverantwortlicher Unterricht erforderlich.");
+    if (trainingSubjects.some((c) => c.subject_id && c.independent_class_ids.length === 0))
+      traineeErrors.push("Je Fach muss mindestens eine EU-Klasse gewählt sein.");
+    if (traineeBudgetSum > traineeAvailableHours)
+      traineeErrors.push(
+        `Summe der LiV-Stundenbudgets (${traineeBudgetSum}) übersteigt die verfügbaren Stunden (${traineeAvailableHours}).`,
       );
   }
 
@@ -380,14 +380,14 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
         has_free_day: hasFreeDay,
         free_days: hasFreeDay ? freeDays : [],
         own_class_id: isClassTeacher ? ownClassId : null,
-        allowed_subjects: isLiv ? [] : allowedSubjects,
-        forbidden_subject_ids: isLiv ? [] : forbiddenSubjectIds,
+        allowed_subjects: isTrainee ? [] : allowedSubjects,
+        forbidden_subject_ids: isTrainee ? [] : forbiddenSubjectIds,
         additional_duty_name: hasAdditionalDuty ? additionalDutyName.trim() || null : null,
         additional_duty_hours: hasAdditionalDuty ? additionalDutyHours : 0,
         has_free_slots: hasFreeSlots,
         free_slots: hasFreeSlots ? freeSlots : [],
-        is_liv: isLiv,
-        liv_subjects: isLiv ? livSubjects : [],
+        is_trainee: isTrainee,
+        training_subjects: isTrainee ? trainingSubjects : [],
       });
       onClose();
     } catch {
@@ -398,7 +398,7 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
   };
 
   const isValid =
-    firstName.trim() && lastName.trim() && abbreviation.trim() && (!isLiv || livErrors.length === 0);
+    firstName.trim() && lastName.trim() && abbreviation.trim() && (!isTrainee || traineeErrors.length === 0);
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -560,31 +560,31 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
               )}
             </div>
 
-            {/* LiV (Lehrkraft im Vorbereitungsdienst) */}
+            {/* Trainee teacher (Lehrkraft im Vorbereitungsdienst) */}
             <div className="space-y-3 p-3">
               <div className="flex items-center gap-2">
-                <Checkbox id="isLiv" checked={isLiv} onCheckedChange={(v) => setIsLiv(!!v)} />
-                <Label htmlFor="isLiv">Lehrkraft im Vorbereitungsdienst (LiV)</Label>
+                <Checkbox id="isTrainee" checked={isTrainee} onCheckedChange={(v) => setIsTrainee(!!v)} />
+                <Label htmlFor="isTrainee">Lehrkraft im Vorbereitungsdienst (LiV)</Label>
               </div>
-              {isLiv && (
+              {isTrainee && (
                 <div className="pl-6 space-y-3">
-                  {livSubjects.map((cfg, i) => (
-                    <LivSubjectConfigEditor
+                  {trainingSubjects.map((cfg, i) => (
+                    <TrainingSubjectConfigEditor
                       key={i}
                       title={`Ausbildungsfach ${i + 1}`}
                       config={cfg}
                       subjects={subjects}
                       classes={classes}
                       mentorCandidates={mentorCandidates}
-                      otherSubjectId={livSubjects[1 - i].subject_id}
+                      otherSubjectId={trainingSubjects[1 - i].subject_id}
                       onChange={(updated) =>
-                        setLivSubjects((prev) => prev.map((c, j) => (j === i ? updated : c)))
+                        setTrainingSubjects((prev) => prev.map((c, j) => (j === i ? updated : c)))
                       }
                     />
                   ))}
-                  {livErrors.length > 0 && (
+                  {traineeErrors.length > 0 && (
                     <ul className="text-xs text-red-600 space-y-0.5">
-                      {livErrors.map((err) => (
+                      {traineeErrors.map((err) => (
                         <li key={err}>{err}</li>
                       ))}
                     </ul>
@@ -595,7 +595,7 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
 
           </div>
 
-          {!isLiv && (
+          {!isTrainee && (
             <>
               <AllowedSubjectSelect
                 subjects={subjects}

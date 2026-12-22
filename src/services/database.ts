@@ -65,25 +65,8 @@ export async function getDb(): Promise<Database> {
     try {
       await db.execute("ALTER TABLE subject_grade_configs ADD COLUMN category_override TEXT");
     } catch { /* column already exists */ }
-    // LiV support (Lehrkraft im Vorbereitungsdienst)
-    try {
-      await db.execute("ALTER TABLE teachers ADD COLUMN is_liv INTEGER NOT NULL DEFAULT 0");
-    } catch { /* column already exists */ }
-    await db.execute(`CREATE TABLE IF NOT EXISTS teacher_liv_subjects (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
-      subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
-      mentor_teacher_id INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
-      substitute_teacher_id INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
-      eu_hours INTEGER NOT NULL DEFAULT 1,
-      hospitation_hours INTEGER NOT NULL DEFAULT 0,
-      anleitung_hours INTEGER NOT NULL DEFAULT 0,
-      eu_class_ids TEXT NOT NULL DEFAULT '[]',
-      UNIQUE(teacher_id, subject_id)
-    )`);
-    try {
-      await db.execute("ALTER TABLE timetable_double_staff ADD COLUMN kind TEXT NOT NULL DEFAULT 'normal'");
-    } catch { /* column already exists */ }
+    // Trainee columns are only created by the migrations: adding them here would collide
+    // with migration 19, which renames the earlier ones.
   }
   return db;
 }
@@ -293,19 +276,19 @@ type TeacherRow = {
   additional_duty_hours: number;
   has_free_slots: number;
   free_slots: string;
-  is_liv: number;
+  is_trainee: number;
 };
 type TeacherSubjectRow = { teacher_id: number; subject_id: number };
 type TeacherSubjectClassRow = { teacher_id: number; subject_id: number; class_id: number };
-type LivSubjectRow = {
+type TrainingSubjectRow = {
   teacher_id: number;
   subject_id: number;
   mentor_teacher_id: number | null;
   substitute_teacher_id: number | null;
-  eu_hours: number;
-  hospitation_hours: number;
-  anleitung_hours: number;
-  eu_class_ids: string;
+  independent_hours: number;
+  observation_hours: number;
+  guided_hours: number;
+  independent_class_ids: string;
 };
 
 export async function getTeachers(): Promise<Teacher[]> {
@@ -328,8 +311,8 @@ export async function getTeachers(): Promise<Teacher[]> {
   const forbiddenSubjects = await db.select<TeacherSubjectRow[]>(
     `SELECT * FROM teacher_forbidden_subjects WHERE teacher_id IN (${ids.join(",")})`,
   );
-  const livSubjectRows = await db.select<LivSubjectRow[]>(
-    `SELECT * FROM teacher_liv_subjects WHERE teacher_id IN (${ids.join(",")}) ORDER BY id`,
+  const trainingSubjectRows = await db.select<TrainingSubjectRow[]>(
+    `SELECT * FROM teacher_training_subjects WHERE teacher_id IN (${ids.join(",")}) ORDER BY id`,
   );
 
   return rows.map((r) => ({
@@ -359,17 +342,17 @@ export async function getTeachers(): Promise<Teacher[]> {
     additional_duty_hours: r.additional_duty_hours ?? 0,
     has_free_slots: r.has_free_slots === 1,
     free_slots: (JSON.parse(r.free_slots ?? "[]") as number[]),
-    is_liv: r.is_liv === 1,
-    liv_subjects: livSubjectRows
+    is_trainee: r.is_trainee === 1,
+    training_subjects: trainingSubjectRows
       .filter((l) => l.teacher_id === r.id)
       .map((l) => ({
         subject_id: l.subject_id,
         mentor_teacher_id: l.mentor_teacher_id,
         substitute_teacher_id: l.substitute_teacher_id,
-        eu_hours: l.eu_hours,
-        hospitation_hours: l.hospitation_hours,
-        anleitung_hours: l.anleitung_hours,
-        eu_class_ids: JSON.parse(l.eu_class_ids ?? "[]") as number[],
+        independent_hours: l.independent_hours,
+        observation_hours: l.observation_hours,
+        guided_hours: l.guided_hours,
+        independent_class_ids: JSON.parse(l.independent_class_ids ?? "[]") as number[],
       })),
   }));
 }
@@ -379,7 +362,7 @@ export async function createTeacher(data: TeacherFormData): Promise<number> {
   const result = await db.execute(
     `INSERT INTO teachers (first_name, last_name, abbreviation, hours_per_week,
      is_class_teacher, has_free_day, free_days, own_class_id,
-     additional_duty_name, additional_duty_hours, has_free_slots, free_slots, is_liv)
+     additional_duty_name, additional_duty_hours, has_free_slots, free_slots, is_trainee)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       data.first_name,
@@ -394,7 +377,7 @@ export async function createTeacher(data: TeacherFormData): Promise<number> {
       data.additional_duty_hours,
       data.has_free_slots ? 1 : 0,
       JSON.stringify(data.free_slots),
-      data.is_liv ? 1 : 0,
+      data.is_trainee ? 1 : 0,
     ],
   );
   const id = result.lastInsertId as number;
@@ -407,7 +390,7 @@ export async function updateTeacher(id: number, data: TeacherFormData): Promise<
   await db.execute(
     `UPDATE teachers SET first_name=?, last_name=?, abbreviation=?, hours_per_week=?,
      is_class_teacher=?, has_free_day=?, free_days=?, own_class_id=?,
-     additional_duty_name=?, additional_duty_hours=?, has_free_slots=?, free_slots=?, is_liv=? WHERE id=?`,
+     additional_duty_name=?, additional_duty_hours=?, has_free_slots=?, free_slots=?, is_trainee=? WHERE id=?`,
     [
       data.first_name,
       data.last_name,
@@ -421,14 +404,14 @@ export async function updateTeacher(id: number, data: TeacherFormData): Promise<
       data.additional_duty_hours,
       data.has_free_slots ? 1 : 0,
       JSON.stringify(data.free_slots),
-      data.is_liv ? 1 : 0,
+      data.is_trainee ? 1 : 0,
       id,
     ],
   );
   await db.execute("DELETE FROM teacher_allowed_subjects WHERE teacher_id = ?", [id]);
   await db.execute("DELETE FROM teacher_allowed_subject_classes WHERE teacher_id = ?", [id]);
   await db.execute("DELETE FROM teacher_forbidden_subjects WHERE teacher_id = ?", [id]);
-  await db.execute("DELETE FROM teacher_liv_subjects WHERE teacher_id = ?", [id]);
+  await db.execute("DELETE FROM teacher_training_subjects WHERE teacher_id = ?", [id]);
   await _saveTeacherSubjects(db, id, data);
 }
 
@@ -456,22 +439,22 @@ async function _saveTeacherSubjects(db: Database, id: number, data: TeacherFormD
       [id, sid],
     );
   }
-  if (data.is_liv) {
-    for (const cfg of data.liv_subjects) {
+  if (data.is_trainee) {
+    for (const cfg of data.training_subjects) {
       await db.execute(
-        `INSERT INTO teacher_liv_subjects
+        `INSERT INTO teacher_training_subjects
          (teacher_id, subject_id, mentor_teacher_id, substitute_teacher_id,
-          eu_hours, hospitation_hours, anleitung_hours, eu_class_ids)
+          independent_hours, observation_hours, guided_hours, independent_class_ids)
          VALUES (?,?,?,?,?,?,?,?)`,
         [
           id,
           cfg.subject_id,
           cfg.mentor_teacher_id,
           cfg.substitute_teacher_id,
-          cfg.eu_hours,
-          cfg.hospitation_hours,
-          cfg.anleitung_hours,
-          JSON.stringify(cfg.eu_class_ids),
+          cfg.independent_hours,
+          cfg.observation_hours,
+          cfg.guided_hours,
+          JSON.stringify(cfg.independent_class_ids),
         ],
       );
     }
