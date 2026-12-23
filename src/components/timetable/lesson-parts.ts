@@ -2,13 +2,13 @@ import type { DoubleStaffKind, TimetableEntry } from "@/types";
 
 // Marks why a second teacher is present: (M) mentor accompanies an independent hour of a
 // trainee, (H) observation, (A) guided lesson, no marker for regular double staffing.
-const KIND_SUFFIX: Record<DoubleStaffKind, string> = {
+export const KIND_SUFFIX: Record<DoubleStaffKind, string> = {
   mentored: " (M)",
   observation: " (H)",
   guided: " (A)",
   normal: "",
 };
-const KIND_LABEL: Record<DoubleStaffKind, string> = {
+export const KIND_LABEL: Record<DoubleStaffKind, string> = {
   mentored: "Begleitung",
   observation: "Hospitation",
   guided: "Anleitung",
@@ -27,7 +27,7 @@ export interface LessonPart {
   tooltip: string;
 }
 
-const hasSecondTeacher = (e: TimetableEntry) => e.is_double_staffed && !!e.second_teacher_abbreviation;
+export const hasSecondTeacher = (e: TimetableEntry) => e.is_double_staffed && !!e.second_teacher_abbreviation;
 
 function describeSecondTeacher(e: TimetableEntry): string {
   if (!hasSecondTeacher(e)) return "";

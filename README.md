@@ -22,7 +22,7 @@ Eine Desktop-Anwendung zur automatischen Erstellung von Wochenstundenplänen fü
   - Doppelbesetzung aus der Restkapazität der Lehrkräfte (pro Fach als nachrangig einstellbar)
   - Minimierung von Freistunden im Klassenprogramm
   - Alle Regeln im Detail: [Regelwerk](docs/scheduling-rules.md)
-- **Excel-Export** – Klassenweise Stundenplandateien sowie Lehrkraftübersicht und individuelle Lehrkraftpläne
+- **Excel-Export** – Stundenpläne aller Klassen oder aller Lehrkräfte in einer Datei (ein Tabellenblatt pro Plan, bei den Lehrkräften zusätzlich eine Auslastungsübersicht) sowie einzelne Pläne zum Verteilen; Darstellung wie in der App, jeder Plan passt auf eine A4-Seite im Querformat
 - **Datenbankimport/-export** – Vollständige SQLite-Datenbanksicherung und -wiederherstellung
 
 ---
@@ -45,7 +45,7 @@ Alle Daten werden **lokal auf Ihrem Gerät** in einer SQLite-Datenbank gespeiche
 | Zustand | Zustand |
 | Routing | React Router v7 |
 | Datenbank | SQLite via `tauri-plugin-sql` |
-| Excel-Export | SheetJS (xlsx) |
+| Excel-Export | Eigener XLSX-Writer auf Basis von fflate |
 | Tests | Vitest + Testing Library |
 | Linting | ESLint v9 Flat Config |
 
@@ -94,7 +94,7 @@ npm run tauri build
 2. **Lehrkräfte konfigurieren** – Alle Lehrkräfte mit Fachkompetenzen, Verfügbarkeiten und Zusatzaufgaben anlegen
 3. **Klassen konfigurieren** – Klassen anlegen und Min./Max.-Stunden pro Tag klassenstufenweise festlegen
 4. **Stundenplan erstellen** – Auf „Stundenplan generieren" auf der Stundenplanseite klicken
-5. **Prüfen & Exportieren** – Den erstellten Stundenplan prüfen und nach Excel exportieren
+5. **Prüfen & Exportieren** – Den erstellten Stundenplan prüfen und nach Excel exportieren: über den Button oben rechts alle Pläne der gewählten Ansicht (Klassen oder Lehrkräfte), über „Excel“ an einem Plan nur diesen
 
 ---
 

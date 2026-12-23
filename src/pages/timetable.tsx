@@ -30,9 +30,15 @@ import { useTimetableStore } from "@/stores/timetable-store";
 import { useGradeLevelStore } from "@/stores/grade-level-store";
 import { useToast } from "@/hooks/use-toast";
 import { generateTimetable } from "@/utils/scheduler";
-import { exportTimetableToExcel } from "@/utils/excel-export";
+import {
+  exportClassPlans,
+  exportTeacherPlans,
+  getClassEntries,
+  getExportFileName,
+  getTeacherEntries,
+} from "@/utils/excel-export";
 import { WEEKDAYS } from "@/types";
-import type { Subject, Timetable, TimetableEntry, Weekday } from "@/types";
+import type { SchoolClass, Subject, Teacher, Timetable, TimetableEntry, Weekday } from "@/types";
 
 function isValidSwap(
   src: TimetableEntry,
@@ -220,21 +226,38 @@ export function TimetablePage() {
       return next;
     });
 
-  const handleExportExcel = async () => {
-    if (!activeTimetable) return;
-    const destPath = await save({
-      defaultPath: `${activeTimetable.name.replace(/\s/g, "_")}.xlsx`,
-      filters: [{ name: "Excel", extensions: ["xlsx"] }],
-    });
-    if (!destPath) return;
+  const saveExcelFile = async (fileName: string, createFile: () => Uint8Array) => {
     try {
-      const buffer = exportTimetableToExcel(activeTimetable, classes, teachers, subjects);
-      await invoke("save_file", { path: destPath, data: Array.from(buffer) });
+      const destPath = await save({
+        defaultPath: fileName,
+        filters: [{ name: "Excel", extensions: ["xlsx"] }],
+      });
+      if (!destPath) return;
+      await invoke("save_file", { path: destPath, data: Array.from(createFile()) });
       toast({ title: "Excel-Export erfolgreich", description: destPath });
     } catch (err) {
       toast({ variant: "destructive", title: "Export fehlgeschlagen", description: String(err) });
     }
   };
+
+  const handleExportAll = (timetable: Timetable) =>
+    viewMode === "classes"
+      ? saveExcelFile(getExportFileName(timetable, "Alle Klassen"), () =>
+          exportClassPlans(timetable, classes),
+        )
+      : saveExcelFile(getExportFileName(timetable, "Alle Lehrkräfte"), () =>
+          exportTeacherPlans(timetable, teachers, { withWorkload: true }),
+        );
+
+  const handleExportClass = (timetable: Timetable, cls: SchoolClass) =>
+    saveExcelFile(getExportFileName(timetable, `Klasse ${cls.name}`), () =>
+      exportClassPlans(timetable, [cls]),
+    );
+
+  const handleExportTeacher = (timetable: Timetable, teacher: Teacher) =>
+    saveExcelFile(getExportFileName(timetable, `${teacher.last_name} ${teacher.first_name}`), () =>
+      exportTeacherPlans(timetable, [teacher]),
+    );
 
   const allEntries = activeTimetable?.entries ?? [];
 
@@ -259,9 +282,13 @@ export function TimetablePage() {
         </div>
         <div className="flex gap-2">
           {activeTimetable && (
-            <Button variant="outline" onClick={handleExportExcel}>
+            <Button
+              variant="outline"
+              onClick={() => handleExportAll(activeTimetable)}
+              disabled={activeTimetable.entries.length === 0}
+            >
               <Download className="h-4 w-4" />
-              Excel-Export
+              {viewMode === "classes" ? "Alle Klassen exportieren" : "Alle Lehrkräfte exportieren"}
             </Button>
           )}
           <Button onClick={handleGenerate} disabled={generating}>
@@ -470,7 +497,7 @@ export function TimetablePage() {
           <div className="space-y-6">
             {viewMode === "classes"
               ? displayedClasses.map((cls) => {
-                  const entries = allEntries.filter((e) => e.class_name === cls.name);
+                  const entries = getClassEntries(activeTimetable, cls);
                   if (entries.length === 0 && selectedClassName !== "all") return null;
                   const maxSlot = entries.reduce((m, e) => Math.max(m, e.slot), 6);
                   const isThisClassDragging = dragEntry?.class_name === cls.name;
@@ -478,6 +505,7 @@ export function TimetablePage() {
                     <TimetableGrid
                       key={cls.id}
                       title={`Klasse ${cls.name}`}
+                      onExport={() => handleExportClass(activeTimetable, cls)}
                       entries={entries}
                       maxSlot={maxSlot}
                       renderCell={(lessons) => <LessonTile parts={getClassParts(lessons)} />}
@@ -519,16 +547,14 @@ export function TimetablePage() {
                   );
                 })
               : displayedTeachers.map((teacher) => {
-                  const entries = allEntries.filter(
-                    (e) =>
-                      e.teacher_id === teacher.id || (e.is_double_staffed && e.second_teacher_id === teacher.id),
-                  );
+                  const entries = getTeacherEntries(activeTimetable, teacher);
                   if (entries.length === 0 && selectedTeacherAbbr !== "all") return null;
                   const maxSlot = entries.reduce((m, e) => Math.max(m, e.slot), 6);
                   return (
                     <TimetableGrid
                       key={teacher.id}
                       title={`${teacher.last_name}, ${teacher.first_name} (${teacher.abbreviation})`}
+                      onExport={() => handleExportTeacher(activeTimetable, teacher)}
                       entries={entries}
                       maxSlot={maxSlot}
                       renderCell={(lessons) => <LessonTile parts={getTeacherParts(lessons, teacher.id)} />}
@@ -561,6 +587,7 @@ export function TimetablePage() {
 
 function TimetableGrid({
   title,
+  onExport,
   entries,
   maxSlot,
   renderCell,
@@ -570,6 +597,7 @@ function TimetableGrid({
   cellDragState,
 }: {
   title: string;
+  onExport: () => void;
   entries: TimetableEntry[];
   maxSlot: number;
   renderCell: (lessons: TimetableEntry[]) => ReactNode;
@@ -657,8 +685,18 @@ function TimetableGrid({
 
   return (
     <Card>
-      <CardHeader className="pb-3">
+      <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
         <CardTitle className="text-base">{title}</CardTitle>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onExport}
+          disabled={entries.length === 0}
+          title={`${title} als Excel-Datei exportieren`}
+        >
+          <Download className="h-4 w-4" />
+          Excel
+        </Button>
       </CardHeader>
       <CardContent className="p-0">
         <div className="overflow-x-auto">
