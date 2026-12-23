@@ -198,6 +198,14 @@ describe("TeachersPage", () => {
     });
   });
 
+  it("closes the form with Escape", async () => {
+    renderPage(<TeachersPage />);
+    await clickButton("Neue Lehrkraft");
+    expect(screen.getByRole("dialog")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("keeps the form open if saving fails", async () => {
     await db.createTeacher(teacherData());
     await db.createTeacher(teacherData({ abbreviation: "Be" }));

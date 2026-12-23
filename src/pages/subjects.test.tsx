@@ -152,6 +152,14 @@ describe("SubjectsPage", () => {
     expect((await db.getSubjects())[0]).toMatchObject(subjectData());
   });
 
+  it("closes the form with Escape", async () => {
+    renderPage(<SubjectsPage />);
+    await clickButton("Neues Fach");
+    expect(screen.getByRole("dialog")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("keeps the form open if saving fails", async () => {
     await db.createSubject(subjectData());
     vi.spyOn(db, "createSubject").mockRejectedValue("gesperrt");

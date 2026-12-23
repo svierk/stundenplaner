@@ -69,6 +69,14 @@ describe("ClassesPage", () => {
     expect(firstColumn()).toEqual(["1c", "2a"]);
   });
 
+  it("closes the form with Escape", async () => {
+    renderPage(<ClassesPage />);
+    await clickButton("Neue Klasse");
+    expect(screen.getByRole("dialog")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("keeps the form open if saving fails", async () => {
     await createClasses();
     renderPage(<ClassesPage />);
