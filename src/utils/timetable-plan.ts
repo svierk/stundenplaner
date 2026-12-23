@@ -1,14 +1,11 @@
 import {
   getClassParts,
   getTeacherParts,
-  hasSecondTeacher,
-  KIND_LABEL,
-  KIND_SUFFIX,
   type LessonPart,
 } from "@/components/timetable/lesson-parts";
 import { formatDate } from "@/lib/utils";
 import { MAX_SLOTS_PER_DAY } from "@/types";
-import type { DoubleStaffKind, SchoolClass, Teacher, Timetable, TimetableEntry } from "@/types";
+import type { SchoolClass, Teacher, Timetable, TimetableEntry } from "@/types";
 
 // The colors of the app (index.css and lesson-tile.tsx) on a white background
 export const PLAN_COLOR = {
@@ -32,8 +29,6 @@ export interface Plan {
   schoolYear: string;
   entries: TimetableEntry[];
   getParts: (lessons: TimetableEntry[]) => LessonPart[];
-  /** Lines of entries. A line may break between two entries, but not within one. */
-  legend: string[][];
 }
 
 export const getClassEntries = (timetable: Timetable, cls: SchoolClass) =>
@@ -46,55 +41,30 @@ export const getTeacherEntries = (timetable: Timetable, teacher: Teacher) =>
       e.teacher_id === teacher.id || (e.is_double_staffed && e.second_teacher_id === teacher.id),
   );
 
-/** Explains the markers behind the second teacher, but only those that occur in the plan. */
-function describeMarkers(entries: TimetableEntry[]): string[] {
-  const kinds = new Set(entries.filter(hasSecondTeacher).map((e) => e.second_teacher_kind));
-  const marked: DoubleStaffKind[] = ["mentored", "observation", "guided"];
-  return marked
-    .filter((kind) => kinds.has(kind))
-    .map((kind) => `${KIND_SUFFIX[kind].trim()} ${KIND_LABEL[kind]}`);
-}
-
-function describeTeachers(entries: TimetableEntry[]): string[] {
-  const names = new Map<string, string>();
-  for (const e of entries) {
-    names.set(e.teacher_abbreviation ?? "", e.teacher_name ?? "");
-    if (hasSecondTeacher(e)) names.set(e.second_teacher_abbreviation!, e.second_teacher_name ?? "");
-  }
-  return [...names]
-    .filter(([abbreviation, name]) => abbreviation && name)
-    .sort(([a], [b]) => a.localeCompare(b, "de"))
-    .map(([abbreviation, name]) => `${abbreviation} = ${name}`);
-}
+/**
+ * The hours per week of a class or a teacher. Lessons at the same time count once: parallel
+ * subjects of a class as well as a lesson that a teacher gives to several classes.
+ */
+export const countWeeklyHours = (entries: TimetableEntry[]) =>
+  new Set(entries.map((e) => `${e.day}-${e.slot}`)).size;
 
 function getClassPlan(timetable: Timetable, cls: SchoolClass): Plan {
-  const entries = getClassEntries(timetable, cls);
   return {
     name: `Klasse ${cls.name}`,
     title: `Stundenplan Klasse ${cls.name}`,
     schoolYear: timetable.school_year,
-    entries,
+    entries: getClassEntries(timetable, cls),
     getParts: getClassParts,
-    legend: [
-      describeTeachers(entries),
-      entries.some(hasSecondTeacher) ? ["Grün: Doppelbesetzung"] : [],
-      describeMarkers(entries),
-    ].filter((line) => line.length > 0),
   };
 }
 
 function getTeacherPlan(timetable: Timetable, teacher: Teacher): Plan {
-  const entries = getTeacherEntries(timetable, teacher);
   return {
     name: teacher.abbreviation,
     title: `Stundenplan ${teacher.first_name} ${teacher.last_name} (${teacher.abbreviation})`,
     schoolYear: timetable.school_year,
-    entries,
+    entries: getTeacherEntries(timetable, teacher),
     getParts: (lessons) => getTeacherParts(lessons, teacher.id),
-    legend: [
-      entries.some((e) => e.teacher_id !== teacher.id) ? ["Grün: Doppelbesetzung"] : [],
-      describeMarkers(entries),
-    ].filter((line) => line.length > 0),
   };
 }
 

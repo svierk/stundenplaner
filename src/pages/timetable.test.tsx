@@ -120,9 +120,17 @@ describe("TimetablePage", () => {
   });
 
   it("exports the overview of all classes", async () => {
-    await click("Fächerverteilung und Hauptstundenplan als Excel-Datei exportieren");
+    await click(
+      "Fächerverteilung, Hauptstundenplan, Lehrer- und Klassenplanung als Excel-Datei exportieren",
+    );
     expect(proposedName()).toBe("Stundenplan_2026-2027_Gesamtübersicht.xlsx");
     expect(exportOverview).toHaveBeenCalledWith({ timetable, classes, subjects: [], teachers });
+  });
+
+  it("shows the hours per week of classes and teachers", async () => {
+    expect(screen.getAllByText("1 Wochenstunde")).toHaveLength(2);
+    await showTeachers();
+    expect(screen.getByText("2 Wochenstunden")).toBeTruthy();
   });
 
   it("renames a timetable", async () => {

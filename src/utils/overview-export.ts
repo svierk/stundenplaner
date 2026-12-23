@@ -1,6 +1,7 @@
 import { hasSecondTeacher } from "@/components/timetable/lesson-parts";
 import { MAX_SLOTS_PER_DAY, WEEKDAYS } from "@/types";
 import type { SchoolClass, Subject, Teacher, Timetable, TimetableEntry } from "@/types";
+import { getOverviewPlans, type LessonBlock } from "./overview-plans";
 import { getSubtitle, PLAN_COLOR as COLOR } from "./timetable-plan";
 import {
   columnName,
@@ -14,8 +15,9 @@ import {
 /**
  * The overall view of a timetable as a workbook to continue working with. Its structure follows
  * the workbook the school has used for planning: the distribution of subjects with the hours of
- * the teachers, and the main timetable with all classes side by side. Hours are calculated by
- * formulas, subjects and teachers can be chosen from lists and highlighted by color.
+ * the teachers, the main timetable with all classes side by side, and the plan of a teacher or
+ * class to choose. Hours are calculated by formulas, subjects and teachers can be chosen from
+ * lists and highlighted by color.
  */
 
 export interface OverviewData {
@@ -32,6 +34,7 @@ const LISTS_SHEET = "Listen";
 const TEACHER_LIST = "KuerzelListe";
 const SUBJECT_LIST = "FachListe";
 const HIGHLIGHT_LIST = "HervorhebenListe";
+const CLASS_LIST = "KlassenListe";
 
 const NOT_TAUGHT = "E2E5EA";
 const SEPARATOR = "94A3B8";
@@ -130,7 +133,12 @@ const getHighlights = (fields: { col: number }[], ranges: string[]): Highlight[]
     const field = `$${columnName(col)}$2`;
     return [`${columnName(col)}2`, ...ranges].map((area) => {
       const first = area.split(":")[0];
-      return { ...HIGHLIGHTS[i], range: area, formula: `AND(${first}<>"",${first}=${field})` };
+      return {
+        ...HIGHLIGHTS[i],
+        bold: true,
+        range: area,
+        formula: `AND(${first}<>"",${first}=${field})`,
+      };
     });
   });
 
@@ -180,7 +188,7 @@ const COLUMNS_PER_SUBJECT = 4;
 const FIRST_SUBJECT_COLUMN = 3;
 const SPARE_TEACHER_ROWS = 5;
 
-function getDistributionSheet({ timetable, classes, subjects, teachers }: OverviewData): Sheet {
+function getDistributionSheet({ timetable, classes, subjects, teachers }: OverviewData) {
   const { getMain, getDouble } = getAssignments(timetable.entries);
   const isTaught = (cls: SchoolClass, subject: Subject) =>
     getMain(cls, subject).length > 0 ||
@@ -368,7 +376,7 @@ function getDistributionSheet({ timetable, classes, subjects, teachers }: Overvi
   const lastRow = rowHeights.length;
   const difference = `G${tableRow + 1}`;
 
-  return {
+  const sheet: Sheet = {
     name: DISTRIBUTION_SHEET,
     columnWidths: [
       8,
@@ -405,23 +413,33 @@ function getDistributionSheet({ timetable, classes, subjects, teachers }: Overvi
         formula: `${difference}=0`,
         fill: "D1FAE5",
         color: COLOR.emerald,
+        bold: true,
       },
       {
         range: `${difference}:G${lastRow}`,
         formula: `AND(ISNUMBER(${difference}),${difference}<>0)`,
         fill: "FEE2E2",
         color: "B91C1C",
+        bold: true,
       },
     ],
   };
+  const ranges = {
+    classNames: absoluteRange(1, firstClassRow, lastClassRow),
+    classTeachers: absoluteRange(2, firstClassRow, lastClassRow),
+    abbreviations: absoluteRange(1, tableRow + 1, lastRow),
+    teacherNames: absoluteRange(2, tableRow + 1, lastRow),
+  };
+  return { sheet, ranges };
 }
 
 // ─── Main timetable ──────────────────────────────────────────────────────────
 
 const COLUMNS_PER_CLASS = 3;
 const FIRST_CLASS_COLUMN = 3;
+const CLASS_NAME_ROW = 3;
 
-function getTimetableSheet({ timetable, classes, teachers }: OverviewData): Sheet {
+function getTimetableSheet({ timetable, classes, teachers }: OverviewData) {
   const columns = classes.map((cls, i) => ({
     cls,
     col: FIRST_CLASS_COLUMN + i * COLUMNS_PER_CLASS,
@@ -440,8 +458,13 @@ function getTimetableSheet({ timetable, classes, teachers }: OverviewData): Shee
   for (const { cls, col } of columns) {
     const small: CellStyle = { ...headerStyle, font: { size: 8, color: COLOR.muted } };
     cells.push(
-      { row: 3, col, colSpan: 2, value: cls.name, style: headerStyle },
-      { row: 3, col: col + 2, value: getClassTeacher(teachers, cls), style: bodyStyle },
+      { row: CLASS_NAME_ROW, col, colSpan: 2, value: cls.name, style: headerStyle },
+      {
+        row: CLASS_NAME_ROW,
+        col: col + 2,
+        value: getClassTeacher(teachers, cls),
+        style: bodyStyle,
+      },
       { row: 4, col, value: "Fach", style: { ...small, sides: { right: hair } } },
       {
         row: 4,
@@ -454,7 +477,7 @@ function getTimetableSheet({ timetable, classes, teachers }: OverviewData): Shee
   }
 
   const firstRow = rowHeights.length + 1;
-  const firstLines: number[] = [];
+  const blocks: LessonBlock[] = [];
   const lastSlot = timetable.entries.reduce((max, e) => Math.max(max, e.slot), MAX_SLOTS_PER_DAY);
   for (const day of WEEKDAYS) {
     rowHeights.push(16);
@@ -470,13 +493,13 @@ function getTimetableSheet({ timetable, classes, teachers }: OverviewData): Shee
       .map((t) => t.abbreviation);
     for (let slot = 1; slot <= lastSlot; slot++) {
       const row = rowHeights.length + 1;
-      firstLines.push(row);
       const lessons = columns.map(({ cls }) =>
         timetable.entries.filter(
           (e) => e.class_id === cls.id && e.day === day.value && e.slot === slot,
         ),
       );
       const lines = Math.max(2, ...lessons.map((l) => l.length));
+      blocks.push({ day: day.value, slot, row, lines, lessons });
       rowHeights.push(...Array<number>(lines).fill(LINE_HEIGHT));
       cells.push({ row, col: 2, rowSpan: lines, value: `${slot}.`, style: headerStyle });
       for (let line = 0; line < lines; line++) {
@@ -546,14 +569,14 @@ function getTimetableSheet({ timetable, classes, teachers }: OverviewData): Shee
       row: rowHeights.length,
       col,
       colSpan: COLUMNS_PER_CLASS,
-      formula: `COUNTA(${firstLines.map((row) => `${columnName(col)}${row}`).join(",")})`,
+      formula: `COUNTA(${blocks.map(({ row }) => `${columnName(col)}${row}`).join(",")})`,
       value: hours,
       style: headerStyle,
     });
   }
 
   const columnCount = Math.max(lastColumn, fields[fields.length - 1].col + 1);
-  return {
+  const sheet: Sheet = {
     name: TIMETABLE_SHEET,
     columnWidths: [
       24,
@@ -579,33 +602,38 @@ function getTimetableSheet({ timetable, classes, teachers }: OverviewData): Shee
     ],
     highlights: getHighlights(fields, [range(FIRST_CLASS_COLUMN, 3, lastColumn, lastRow)]),
   };
+  return { sheet, blocks };
 }
 
 // ─── Lists ───────────────────────────────────────────────────────────────────
 
-/** One column with teachers and subjects, because a dropdown can only show a single column. */
-function getListsSheet({ subjects, teachers }: OverviewData) {
+/** Teachers and subjects share a column, because a dropdown can only show a single one. */
+function getListsSheet({ classes, subjects, teachers }: OverviewData) {
   const values = [...teachers.map((t) => t.abbreviation), ...subjects.map((s) => s.name)];
   const sheet: Sheet = {
     name: LISTS_SHEET,
-    columnWidths: [30],
-    rowHeights: [20, ...values.map(() => 15)],
+    columnWidths: [30, 18],
+    rowHeights: [20, ...Array<number>(Math.max(values.length, classes.length)).fill(15)],
     cells: [
-      { row: 1, col: 1, value: "Auswahl: Kürzel und Fächer", style: headerStyle },
-      ...values.map((value, i) => ({
-        row: i + 2,
-        col: 1,
+      { header: "Auswahl: Kürzel und Fächer", items: values },
+      { header: "Auswahl: Klassen", items: classes.map((c) => c.name) },
+    ].flatMap(({ header, items }, i): Cell[] => [
+      { row: 1, col: i + 1, value: header, style: headerStyle },
+      ...items.map((value, k) => ({
+        row: k + 2,
+        col: i + 1,
         value,
         style: { ...bodyStyle, align: "left" as const },
       })),
-    ],
+    ]),
   };
-  const list = (from: number, count: number) =>
-    `${LISTS_SHEET}!${absoluteRange(1, from, from + Math.max(1, count) - 1)}`;
+  const list = (from: number, count: number, col = 1) =>
+    `${LISTS_SHEET}!${absoluteRange(col, from, from + Math.max(1, count) - 1)}`;
   const names = {
     [TEACHER_LIST]: list(2, teachers.length),
     [SUBJECT_LIST]: list(2 + teachers.length, subjects.length),
     [HIGHLIGHT_LIST]: list(2, values.length),
+    [CLASS_LIST]: list(2, classes.length, 2),
   };
   return { sheet, names };
 }
@@ -619,8 +647,24 @@ export function exportOverview(data: OverviewData): Uint8Array {
   );
   const sorted = { ...data, subjects };
   const lists = getListsSheet(sorted);
+  const distribution = getDistributionSheet(sorted);
+  const main = getTimetableSheet(sorted);
+  const { plans, calculation } = getOverviewPlans({
+    timetable: data.timetable,
+    classes: data.classes,
+    teachers: data.teachers,
+    main: {
+      sheet: TIMETABLE_SHEET,
+      headerRow: CLASS_NAME_ROW,
+      firstColumn: FIRST_CLASS_COLUMN,
+      columnsPerClass: COLUMNS_PER_CLASS,
+      blocks: main.blocks,
+    },
+    distribution: { sheet: DISTRIBUTION_SHEET, ...distribution.ranges },
+    lists: { teachers: TEACHER_LIST, classes: CLASS_LIST },
+  });
   return writeWorkbook(
-    [getDistributionSheet(sorted), getTimetableSheet(sorted), lists.sheet],
+    [distribution.sheet, main.sheet, ...plans, lists.sheet, calculation],
     lists.names,
   );
 }

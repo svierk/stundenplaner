@@ -76,7 +76,7 @@ describe("exportClassPlans", () => {
     expect(cells.B7).toBe("Deutsch\nAb");
   });
 
-  it("names the second teacher and explains the marker", () => {
+  it("names the second teacher and shows nothing below the plan", () => {
     const lesson = makeEntry({
       is_double_staffed: true,
       second_teacher_id: 2,
@@ -86,10 +86,8 @@ describe("exportClassPlans", () => {
     });
     const [{ cells }] = readWorkbook(exportClassPlans(makeTimetable([lesson]), [classes[0]]));
     expect(cells.B4).toBe("Deutsch\nAb + Cd (H)");
-    const legend = Object.values(cells).map((text) => text.replace(/\u00a0/g, " "));
-    expect(legend).toContain("Ab = Kim Abel   Cd = Kim Cordes");
-    expect(legend).toContain("Grün: Doppelbesetzung");
-    expect(legend).toContain("(H) Hospitation");
+    const lastRow = Math.max(...Object.keys(cells).map((ref) => Number(ref.replace(/\D/g, ""))));
+    expect(cells[`A${lastRow}`]).toBe("6.");
   });
 });
 

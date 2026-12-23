@@ -2,6 +2,7 @@ import type { LessonPart } from "@/components/timetable/lesson-parts";
 import { WEEKDAYS } from "@/types";
 import type { SchoolClass, Teacher, Timetable } from "@/types";
 import {
+  countWeeklyHours,
   getClassPlans,
   getLastSlot,
   getSubtitle,
@@ -18,12 +19,6 @@ const LAST_COLUMN = 1 + WEEKDAYS.length * COLUMNS_PER_DAY;
 // Together these sizes fill a landscape A4 page
 const COLUMN_WIDTHS = [6, ...Array<number>(LAST_COLUMN - 1).fill(12.7)];
 const SLOT_HEIGHT = 60;
-const LEGEND_CHARS_PER_LINE = 150;
-const LEGEND_LINE_HEIGHT = 13;
-
-/** The entries break only between each other, not within a name. */
-const joinLegend = (items: string[]) =>
-  items.map((item) => item.replace(/ /g, "\u00a0")).join("   ");
 
 const subjectRun = (part: LessonPart, size: number): TextRun => ({
   text: part.subject,
@@ -144,26 +139,13 @@ function getPlanSheet(plan: Plan): Sheet {
     });
   }
 
-  rowHeights.push(8);
-  for (const line of plan.legend.map(joinLegend)) {
-    rowHeights.push(Math.ceil(line.length / LEGEND_CHARS_PER_LINE) * LEGEND_LINE_HEIGHT);
-    cells.push({
-      row: rowHeights.length,
-      col: 1,
-      colSpan: LAST_COLUMN,
-      value: line,
-      style: { wrap: true, valign: "top", font: { size: 9, color: COLOR.muted } },
-    });
-  }
   return { name: plan.name, columnWidths: COLUMN_WIDTHS, rowHeights, cells };
 }
 
 function getWorkloadSheet(timetable: Timetable, teachers: Teacher[]): Sheet {
   const header = ["Lehrkraft", "Kürzel", "Std./Wo. geplant", "Std./Wo. verfügbar", "Auslastung"];
   const rows = teachers.map((teacher) => {
-    // A lesson taught to several classes at once has one entry per class but counts once
-    const planned = new Set(getTeacherEntries(timetable, teacher).map((e) => `${e.day}-${e.slot}`))
-      .size;
+    const planned = countWeeklyHours(getTeacherEntries(timetable, teacher));
     const available = Math.max(0, teacher.hours_per_week - teacher.additional_duty_hours);
     return [
       `${teacher.last_name}, ${teacher.first_name}`,
