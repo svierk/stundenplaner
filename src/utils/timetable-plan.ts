@@ -106,14 +106,15 @@ export const getClassPlans = (timetable: Timetable, classes: SchoolClass[]): Pla
 export const getTeacherPlans = (timetable: Timetable, teachers: Teacher[]): Plan[] =>
   teachers.map((teacher) => getTeacherPlan(timetable, teacher)).filter((p) => p.entries.length > 0);
 
-export const getSubtitle = (plan: Plan) =>
+export const getSubtitle = (plan: Pick<Plan, "schoolYear">) =>
   `Schuljahr ${plan.schoolYear}, Stand ${formatDate(new Date().toISOString())}`;
 
 export const getLastSlot = (plan: Plan) =>
   plan.entries.reduce((max, e) => Math.max(max, e.slot), MAX_SLOTS_PER_DAY);
 
 /** File name without characters that Windows or macOS forbid, e.g. the slash of the school year. */
-export function getExportFileName(timetable: Timetable, subject: string, extension: string) {
-  const name = `Stundenplan ${timetable.school_year} ${subject}`;
-  return `${name.replace(/[/\\:*?"<>|]/g, "-").replace(/\s+/g, "_")}.${extension}`;
-}
+export const getFileName = (name: string, extension: string) =>
+  `${name.replace(/[/\\:*?"<>|]/g, "-").replace(/\s+/g, "_")}.${extension}`;
+
+export const getExportFileName = (timetable: Timetable, subject: string, extension: string) =>
+  getFileName(`Stundenplan ${timetable.school_year} ${subject}`, extension);

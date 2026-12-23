@@ -1,9 +1,12 @@
 import { strToU8, zipSync } from "fflate";
 
 /**
- * Writes formatted Excel workbooks. Covers only what the timetable export needs: rich text,
- * fills, borders, merged cells and a print setup that fits each sheet on one landscape A4 page.
+ * Writes formatted Excel workbooks. Covers only what the timetable export needs: formatted cells
+ * and formulas, filters, dropdown lists, conditional highlights and a print setup that fits each
+ * sheet on one landscape page.
  */
+
+type Side = "left" | "right" | "top" | "bottom";
 
 export interface TextRun {
   text: string;
@@ -17,8 +20,8 @@ export interface TextRun {
 export interface CellStyle {
   fill?: string;
   border?: string;
-  /** Leaves out the border on this side. */
-  openSide?: "left" | "right";
+  /** Borders that differ from `border`; `null` leaves out the border on that side. */
+  sides?: Partial<Record<Side, { line: "thin" | "hair"; color: string } | null>>;
   align?: "left" | "center" | "right";
   valign?: "top" | "center";
   wrap?: boolean;
@@ -27,6 +30,8 @@ export interface CellStyle {
   /** Font of number cells and default font of the cell. */
   font?: Omit<TextRun, "text">;
   percent?: boolean;
+  /** Writes the text from bottom to top. */
+  isVertical?: boolean;
 }
 
 export interface Cell {
@@ -36,7 +41,17 @@ export interface Cell {
   rowSpan?: number;
   colSpan?: number;
   value?: string | number | TextRun[];
+  /** Without the leading "=". `value` is then the result that is shown until Excel recalculates. */
+  formula?: string;
   style?: CellStyle;
+}
+
+/** Highlights the cells of a range for which the formula of its top left cell is true. */
+export interface Highlight {
+  range: string;
+  formula: string;
+  fill: string;
+  color: string;
 }
 
 export interface Sheet {
@@ -46,6 +61,14 @@ export interface Sheet {
   /** Heights in points, starting at the first row. */
   rowHeights: number[];
   cells: Cell[];
+  /** Number of rows and columns that stay visible when scrolling. */
+  frozen?: { rows: number; columns: number };
+  /** Range including the header row, e.g. "A1:C10". */
+  autoFilter?: string;
+  /** Dropdown lists. Other input stays possible. `source` is a range or a defined name. */
+  dropdowns?: { ranges: string[]; source: string }[];
+  highlights?: Highlight[];
+  paper?: "a4" | "a3";
 }
 
 const FONT_NAME = "Calibri";
@@ -66,7 +89,7 @@ const escapeXml = (text: string) =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
-function columnName(col: number): string {
+export function columnName(col: number): string {
   let name = "";
   for (let n = col; n > 0; n = Math.floor((n - 1) / 26)) {
     name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
@@ -113,6 +136,7 @@ class StyleSheet {
   // The first two fills are reserved by Excel
   private fills = ["none", "gray125"].map((p) => `<fill><patternFill patternType="${p}"/></fill>`);
   private borders = ["<border><left/><right/><top/><bottom/><diagonal/></border>"];
+  private highlights: string[] = [];
   private formats = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
 
   add(style: CellStyle): number {
@@ -123,23 +147,31 @@ class StyleSheet {
           `<fill><patternFill patternType="solid"><fgColor rgb="FF${style.fill}"/><bgColor indexed="64"/></patternFill></fill>`,
         )
       : 0;
-    const side = (tag: string) =>
-      tag === style.openSide
-        ? `<${tag}/>`
-        : `<${tag} style="thin"><color rgb="FF${style.border}"/></${tag}>`;
-    const border = style.border
-      ? indexOf(
-          this.borders,
-          `<border>${["left", "right", "top", "bottom"].map(side).join("")}<diagonal/></border>`,
-        )
-      : 0;
+    const side = (tag: Side) => {
+      const fallback = style.border ? { line: "thin", color: style.border } : null;
+      const edge = style.sides?.[tag] === undefined ? fallback : style.sides[tag];
+      return edge
+        ? `<${tag} style="${edge.line}"><color rgb="FF${edge.color}"/></${tag}>`
+        : `<${tag}/>`;
+    };
+    const sides: Side[] = ["left", "right", "top", "bottom"];
+    const border = indexOf(this.borders, `<border>${sides.map(side).join("")}<diagonal/></border>`);
     const alignment =
       `<alignment horizontal="${style.align ?? "left"}" vertical="${style.valign ?? "center"}"` +
-      `${style.wrap ? ' wrapText="1"' : ""}${style.shrink ? ' shrinkToFit="1"' : ""}/>`;
+      `${style.wrap ? ' wrapText="1"' : ""}${style.shrink ? ' shrinkToFit="1"' : ""}` +
+      `${style.isVertical ? ' textRotation="90"' : ""}/>`;
     return indexOf(
       this.formats,
       `<xf numFmtId="${style.percent ? 9 : 0}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0" ` +
         `applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${alignment}</xf>`,
+    );
+  }
+
+  addHighlight({ fill, color }: Highlight): number {
+    return indexOf(
+      this.highlights,
+      `<dxf><font><b/><color rgb="FF${color}"/></font>` +
+        `<fill><patternFill patternType="solid"><bgColor rgb="FF${fill}"/></patternFill></fill></dxf>`,
     );
   }
 
@@ -154,6 +186,7 @@ class StyleSheet {
       list("cellStyleXfs", ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>']) +
       list("cellXfs", this.formats) +
       list("cellStyles", ['<cellStyle name="Standard" xfId="0" builtinId="0"/>']) +
+      list("dxfs", this.highlights) +
       "</styleSheet>"
     );
   }
@@ -162,9 +195,14 @@ class StyleSheet {
 function cellXml(
   ref: string,
   styleIndex: number,
-  value: Cell["value"],
+  { value, formula }: Pick<Cell, "value" | "formula">,
   sharedStrings: string[],
 ): string {
+  if (formula !== undefined) {
+    const type = typeof value === "number" ? "" : ' t="str"';
+    const result = typeof value === "number" || typeof value === "string" ? String(value) : "";
+    return `<c r="${ref}" s="${styleIndex}"${type}><f>${escapeXml(formula)}</f><v>${escapeXml(result)}</v></c>`;
+  }
   if (typeof value === "number") return `<c r="${ref}" s="${styleIndex}"><v>${value}</v></c>`;
   if (value === undefined || value.length === 0) return `<c r="${ref}" s="${styleIndex}"/>`;
   const textXml = (text: string) => `<t xml:space="preserve">${escapeXml(text)}</t>`;
@@ -190,8 +228,8 @@ function sheetXml(
     for (let r = row; r < row + rowSpan; r++) {
       if (!rows.has(r)) rows.set(r, new Map());
       for (let c = col; c < col + colSpan; c++) {
-        const value = r === row && c === col ? cell.value : undefined;
-        rows.get(r)!.set(c, cellXml(`${columnName(c)}${r}`, styleIndex, value, sharedStrings));
+        const content = r === row && c === col ? cell : {};
+        rows.get(r)!.set(c, cellXml(`${columnName(c)}${r}`, styleIndex, content, sharedStrings));
       }
     }
     if (rowSpan > 1 || colSpan > 1) {
@@ -210,26 +248,71 @@ function sheetXml(
     })
     .join("");
 
+  const { frozen, dropdowns = [], highlights = [] } = sheet;
+  const paneXml = frozen
+    ? `<pane${frozen.columns > 0 ? ` xSplit="${frozen.columns}"` : ""} ySplit="${frozen.rows}" ` +
+      `topLeftCell="${columnName(frozen.columns + 1)}${frozen.rows + 1}" ` +
+      `activePane="${frozen.columns > 0 ? "bottomRight" : "bottomLeft"}" state="frozen"/>`
+    : "";
+  const highlightsXml = highlights
+    .map(
+      (highlight, i) =>
+        `<conditionalFormatting sqref="${highlight.range}"><cfRule type="expression" ` +
+        `dxfId="${styles.addHighlight(highlight)}" priority="${i + 1}">` +
+        `<formula>${escapeXml(highlight.formula)}</formula></cfRule></conditionalFormatting>`,
+    )
+    .join("");
+  const dropdownsXml = dropdowns
+    .map(
+      ({ ranges, source }) =>
+        `<dataValidation type="list" allowBlank="1" sqref="${ranges.join(" ")}">` +
+        `<formula1>${escapeXml(source)}</formula1></dataValidation>`,
+    )
+    .join("");
+
   // The order of these elements is fixed by the file format
   return (
     `${XML_HEADER}<worksheet xmlns="${NS_MAIN}">` +
     '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
-    `<sheetViews><sheetView showGridLines="0"${isFirst ? ' tabSelected="1"' : ""} workbookViewId="0"/></sheetViews>` +
+    `<sheetViews><sheetView showGridLines="0"${isFirst ? ' tabSelected="1"' : ""} workbookViewId="0">${paneXml}</sheetView></sheetViews>` +
     `<cols>${colsXml}</cols><sheetData>${rowsXml}</sheetData>` +
+    (sheet.autoFilter ? `<autoFilter ref="${sheet.autoFilter}"/>` : "") +
     (merges.length > 0
       ? `<mergeCells count="${merges.length}">${merges.join("")}</mergeCells>`
       : "") +
+    highlightsXml +
+    (dropdowns.length > 0
+      ? `<dataValidations count="${dropdowns.length}">${dropdownsXml}</dataValidations>`
+      : "") +
     '<printOptions horizontalCentered="1"/>' +
     '<pageMargins left="0.4" right="0.4" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>' +
-    '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="1"/>' +
+    `<pageSetup paperSize="${sheet.paper === "a3" ? 8 : 9}" orientation="landscape" fitToWidth="1" fitToHeight="1"/>` +
     "</worksheet>"
   );
 }
 
-export function writeWorkbook(sheets: Sheet[]): Uint8Array {
+/** `definedNames` are names for ranges, e.g. `{ Subjects: "Lists!$A$2:$A$9" }`. */
+export function writeWorkbook(
+  sheets: Sheet[],
+  definedNames: Record<string, string> = {},
+): Uint8Array {
   const styles = new StyleSheet();
   const sharedStrings: string[] = [];
   const names = uniqueSheetNames(sheets.map((s) => s.name));
+  const definedNamesXml = [
+    // Excel expects this hidden name for every filter
+    ...sheets.flatMap(({ autoFilter }, i) =>
+      autoFilter
+        ? [
+            `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">` +
+              `'${escapeXml(names[i].replace(/'/g, "''"))}'!${autoFilter.replace(/([A-Z]+)(\d+)/g, "$$$1$$$2")}</definedName>`,
+          ]
+        : [],
+    ),
+    ...Object.entries(definedNames).map(
+      ([name, range]) => `<definedName name="${name}">${escapeXml(range)}</definedName>`,
+    ),
+  ].join("");
   const relationship = (id: string, type: string, target: string) =>
     `<Relationship Id="${id}" Type="${NS_REL}/${type}" Target="${target}"/>`;
   const override = (path: string, type: string) =>
@@ -253,7 +336,7 @@ export function writeWorkbook(sheets: Sheet[]): Uint8Array {
       names
         .map((n, i) => `<sheet name="${escapeXml(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
         .join("") +
-      "</sheets></workbook>",
+      `</sheets>${definedNamesXml ? `<definedNames>${definedNamesXml}</definedNames>` : ""}</workbook>`,
     "xl/_rels/workbook.xml.rels":
       `${XML_HEADER}<Relationships xmlns="${NS_PACKAGE_REL}">` +
       sheets

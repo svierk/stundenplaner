@@ -1,29 +1,38 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
-import { save } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import { readTextFile } from "@tauri-apps/plugin-fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useClassStore } from "@/stores/class-store";
 import { useTeacherStore } from "@/stores/teacher-store";
 import { useTimetableStore } from "@/stores/timetable-store";
 import type { SchoolClass, Teacher, Timetable } from "@/types";
+import { renameTimetable } from "@/services/database";
+import { importTimetable } from "@/services/timetable-import";
 import { exportClassPlans, exportTeacherPlans } from "@/utils/excel-export";
+import { exportOverview } from "@/utils/overview-export";
 import { exportPlansToPdf } from "@/utils/pdf-export";
+import { createTimetableFile } from "@/utils/timetable-file";
 import { TimetablePage } from "./timetable";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-vi.mock("@tauri-apps/plugin-dialog", () => ({ save: vi.fn() }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
+vi.mock("@tauri-apps/plugin-fs", () => ({ readTextFile: vi.fn() }));
+vi.mock("@/services/timetable-import", () => ({ importTimetable: vi.fn() }));
 vi.mock("@/services/database", () => ({
   getSubjects: async () => [],
   getTeachers: async () => useTeacherStore.getState().teachers,
   getClasses: async () => useClassStore.getState().classes,
   getTimetables: async () => useTimetableStore.getState().timetables,
   getGradeLevelConfigs: async () => [],
+  renameTimetable: vi.fn(),
 }));
 vi.mock("@/utils/excel-export", () => ({
   exportClassPlans: vi.fn(() => new Uint8Array([1])),
   exportTeacherPlans: vi.fn(() => new Uint8Array([2])),
 }));
+vi.mock("@/utils/overview-export", () => ({ exportOverview: vi.fn(() => new Uint8Array([4])) }));
 vi.mock("@/utils/pdf-export", () => ({ exportPlansToPdf: vi.fn(() => new Uint8Array([3])) }));
 
 const classes = [
@@ -50,7 +59,7 @@ const timetable = {
   })),
 } as unknown as Timetable;
 
-describe("export", () => {
+describe("TimetablePage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(save).mockResolvedValue("/tmp/plan");
@@ -108,5 +117,55 @@ describe("export", () => {
     vi.mocked(save).mockResolvedValue(null);
     await click("Alle Klassen als Excel-Datei exportieren");
     expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("exports the overview of all classes", async () => {
+    await click("Fächerverteilung und Hauptstundenplan als Excel-Datei exportieren");
+    expect(proposedName()).toBe("Stundenplan_2026-2027_Gesamtübersicht.xlsx");
+    expect(exportOverview).toHaveBeenCalledWith({ timetable, classes, subjects: [], teachers });
+  });
+
+  it("renames a timetable", async () => {
+    await click("Stundenpläne verwalten");
+    await click("Plan umbenennen");
+    const input = screen.getByLabelText("Name des Stundenplans");
+    await userEvent.clear(input);
+    expect(screen.getByTitle("Namen speichern")).toHaveProperty("disabled", true);
+    await userEvent.type(input, " Entwurf 2 {Enter}");
+    expect(renameTimetable).toHaveBeenCalledWith(1, "Entwurf 2");
+    expect(useTimetableStore.getState().activeTimetable?.name).toBe("Entwurf 2");
+  });
+
+  it("saves a timetable as a file", async () => {
+    await click("Stundenpläne verwalten");
+    await click("Plan als Datei weitergeben");
+    expect(proposedName()).toBe("Plan.stundenplan");
+    const { data } = vi.mocked(invoke).mock.lastCall![1] as { data: number[] };
+    const file = JSON.parse(new TextDecoder().decode(new Uint8Array(data)));
+    expect(file).toMatchObject({ name: "Plan", entries: [{ class_id: 1 }, { class_id: 2 }] });
+  });
+
+  describe("import", () => {
+    const config = {
+      classes: [{ id: 7, name: "1a", grade_level: 1 }] as SchoolClass[],
+      subjects: [],
+      teachers: [],
+    };
+    const importFile = async (text: string) => {
+      vi.mocked(open).mockResolvedValue("/tmp/plan.stundenplan");
+      vi.mocked(readTextFile).mockResolvedValue(text);
+      await click("Stundenplan aus einer Datei importieren");
+    };
+    const plan = { ...timetable, entries: [] };
+
+    it("imports under a new name if the name is taken", async () => {
+      await importFile(createTimetableFile(plan, config));
+      expect(vi.mocked(importTimetable).mock.lastCall?.[2]).toBe("Plan (importiert)");
+    });
+
+    it("rejects other files", async () => {
+      await importFile("{}");
+      expect(importTimetable).not.toHaveBeenCalled();
+    });
   });
 });
