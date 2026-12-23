@@ -2,7 +2,7 @@
 
 **Dynamischer Stundenplan-Generator für Grundschulen**
 
-Eine Desktop-Anwendung zur automatischen Erstellung von Wochenstundenplänen für Grundschulen. Fächer, Lehrkräfte und Klassen einmalig konfigurieren – die App erstellt einen optimierten Stundenplan und exportiert ihn nach Excel.
+Eine Desktop-Anwendung zur automatischen Erstellung von Wochenstundenplänen für Grundschulen. Fächer, Lehrkräfte und Klassen einmalig konfigurieren – die App erstellt einen optimierten Stundenplan und exportiert ihn nach Excel oder als PDF.
 
 ## Vorschau
 
@@ -22,7 +22,7 @@ Eine Desktop-Anwendung zur automatischen Erstellung von Wochenstundenplänen fü
   - Doppelbesetzung aus der Restkapazität der Lehrkräfte (pro Fach als nachrangig einstellbar)
   - Minimierung von Freistunden im Klassenprogramm
   - Alle Regeln im Detail: [Regelwerk](docs/scheduling-rules.md)
-- **Excel-Export** – Stundenpläne aller Klassen oder aller Lehrkräfte in einer Datei (ein Tabellenblatt pro Plan, bei den Lehrkräften zusätzlich eine Auslastungsübersicht) sowie einzelne Pläne zum Verteilen; Darstellung wie in der App, jeder Plan passt auf eine A4-Seite im Querformat
+- **Excel- und PDF-Export** – Stundenpläne aller Klassen oder aller Lehrkräfte in einer Datei (ein Tabellenblatt oder eine Seite pro Plan, in Excel bei den Lehrkräften zusätzlich eine Auslastungsübersicht) sowie einzelne Pläne zum Verteilen; Darstellung wie in der App, jeder Plan passt auf eine A4-Seite im Querformat
 - **Datenbankimport/-export** – Vollständige SQLite-Datenbanksicherung und -wiederherstellung
 
 ---
@@ -46,6 +46,8 @@ Alle Daten werden **lokal auf Ihrem Gerät** in einer SQLite-Datenbank gespeiche
 | Routing | React Router v7 |
 | Datenbank | SQLite via `tauri-plugin-sql` |
 | Excel-Export | Eigener XLSX-Writer auf Basis von fflate |
+| PDF-Export | jsPDF |
+| Schrift | [Roboto](https://github.com/googlefonts/roboto-3-classic) (SIL Open Font License), in der App und im PDF |
 | Tests | Vitest + Testing Library |
 | Linting | ESLint v9 Flat Config |
 
@@ -94,7 +96,7 @@ npm run tauri build
 2. **Lehrkräfte konfigurieren** – Alle Lehrkräfte mit Fachkompetenzen, Verfügbarkeiten und Zusatzaufgaben anlegen
 3. **Klassen konfigurieren** – Klassen anlegen und Min./Max.-Stunden pro Tag klassenstufenweise festlegen
 4. **Stundenplan erstellen** – Auf „Stundenplan generieren" auf der Stundenplanseite klicken
-5. **Prüfen & Exportieren** – Den erstellten Stundenplan prüfen und nach Excel exportieren: über den Button oben rechts alle Pläne der gewählten Ansicht (Klassen oder Lehrkräfte), über „Excel“ an einem Plan nur diesen
+5. **Prüfen & Exportieren** – Den erstellten Stundenplan prüfen und als Excel- oder PDF-Datei exportieren: über die Buttons oben rechts alle Pläne der gewählten Ansicht (Klassen oder Lehrkräfte), über die Buttons an einem Plan nur diesen
 
 ---
 
@@ -113,7 +115,7 @@ stundenplaner/
 │   ├── services/                 # Datenbankzugriffsschicht
 │   ├── stores/                   # Zustand-Stores
 │   ├── types/                    # TypeScript-Typen & Konstanten
-│   └── utils/                    # Planungsalgorithmus & Excel-Export
+│   └── utils/                    # Planungsalgorithmus, Excel- & PDF-Export
 ├── docs/
 │   └── scheduling-rules.md       # Planungsregeln und aktuelle Konfiguration
 ├── src-tauri/                    # Rust/Tauri-Backend

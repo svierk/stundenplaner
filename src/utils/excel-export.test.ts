@@ -2,7 +2,8 @@
 import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { SchoolClass, Teacher, Timetable, TimetableEntry } from "@/types";
-import { exportClassPlans, exportTeacherPlans, getExportFileName } from "./excel-export";
+import { exportClassPlans, exportTeacherPlans } from "./excel-export";
+import { getExportFileName } from "./timetable-plan";
 import { writeWorkbook } from "./xlsx-writer";
 
 const makeClass = (id: number, name: string) => ({ id, name }) as SchoolClass;
@@ -117,6 +118,7 @@ describe("exportClassPlans", () => {
     expect(cells.B4).toBe("Deutsch\nAb + Cd (H)");
     const legend = Object.values(cells).map((text) => text.replace(/\u00a0/g, " "));
     expect(legend).toContain("Ab = Kim Abel   Cd = Kim Cordes");
+    expect(legend).toContain("Grün: Doppelbesetzung");
     expect(legend).toContain("(H) Hospitation");
   });
 });
@@ -172,7 +174,7 @@ describe("writeWorkbook", () => {
 
 describe("getExportFileName", () => {
   it("contains no characters that are forbidden in file names", () => {
-    expect(getExportFileName(makeTimetable([]), "Klasse 1a")).toBe(
+    expect(getExportFileName(makeTimetable([]), "Klasse 1a", "xlsx")).toBe(
       "Stundenplan_2026-2027_Klasse_1a.xlsx",
     );
   });

@@ -8,6 +8,7 @@ import { useTeacherStore } from "@/stores/teacher-store";
 import { useTimetableStore } from "@/stores/timetable-store";
 import type { SchoolClass, Teacher, Timetable } from "@/types";
 import { exportClassPlans, exportTeacherPlans } from "@/utils/excel-export";
+import { exportPlansToPdf } from "@/utils/pdf-export";
 import { TimetablePage } from "./timetable";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -19,11 +20,11 @@ vi.mock("@/services/database", () => ({
   getTimetables: async () => useTimetableStore.getState().timetables,
   getGradeLevelConfigs: async () => [],
 }));
-vi.mock("@/utils/excel-export", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/utils/excel-export")>()),
+vi.mock("@/utils/excel-export", () => ({
   exportClassPlans: vi.fn(() => new Uint8Array([1])),
   exportTeacherPlans: vi.fn(() => new Uint8Array([2])),
 }));
+vi.mock("@/utils/pdf-export", () => ({ exportPlansToPdf: vi.fn(() => new Uint8Array([3])) }));
 
 const classes = [
   { id: 1, name: "1a" },
@@ -49,45 +50,63 @@ const timetable = {
   })),
 } as unknown as Timetable;
 
-describe("Excel export", () => {
+describe("export", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(save).mockResolvedValue("/tmp/plan.xlsx");
+    vi.mocked(save).mockResolvedValue("/tmp/plan");
     useClassStore.setState({ classes });
     useTeacherStore.setState({ teachers });
     useTimetableStore.setState({ timetables: [timetable], activeTimetable: timetable });
     render(<TimetablePage />);
   });
 
-  const click = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+  const click = (title: string) => userEvent.click(screen.getByTitle(title));
+  const showTeachers = () => userEvent.click(screen.getByRole("button", { name: "Lehrkräfte" }));
   const proposedName = () => vi.mocked(save).mock.calls[0][0]?.defaultPath;
 
   it("exports all classes or a single one", async () => {
-    await click("Alle Klassen exportieren");
+    await click("Alle Klassen als Excel-Datei exportieren");
     expect(proposedName()).toBe("Stundenplan_2026-2027_Alle_Klassen.xlsx");
     expect(exportClassPlans).toHaveBeenLastCalledWith(timetable, classes);
-    expect(invoke).toHaveBeenCalledWith("save_file", { path: "/tmp/plan.xlsx", data: [1] });
+    expect(invoke).toHaveBeenCalledWith("save_file", { path: "/tmp/plan", data: [1] });
 
-    await userEvent.click(screen.getByTitle("Klasse 1b als Excel-Datei exportieren"));
+    await click("Klasse 1b als Excel-Datei exportieren");
     expect(exportClassPlans).toHaveBeenLastCalledWith(timetable, [classes[1]]);
   });
 
   it("exports all teachers or a single one", async () => {
-    await click("Lehrkräfte");
-    await click("Alle Lehrkräfte exportieren");
+    await showTeachers();
+    await click("Alle Lehrkräfte als Excel-Datei exportieren");
     expect(exportTeacherPlans).toHaveBeenLastCalledWith(timetable, teachers, {
       withWorkload: true,
     });
 
     vi.mocked(save).mockClear();
-    await userEvent.click(screen.getByTitle("Abel, Kim (Ab) als Excel-Datei exportieren"));
+    await click("Abel, Kim (Ab) als Excel-Datei exportieren");
     expect(proposedName()).toBe("Stundenplan_2026-2027_Abel_Kim.xlsx");
-    expect(exportTeacherPlans).toHaveBeenLastCalledWith(timetable, [teachers[0]]);
+    expect(exportTeacherPlans).toHaveBeenLastCalledWith(timetable, [teachers[0]], {
+      withWorkload: false,
+    });
+  });
+
+  it("exports all plans or a single one as PDF", async () => {
+    const plans = () => vi.mocked(exportPlansToPdf).mock.lastCall?.[0].map((plan) => plan.name);
+    await click("Alle Klassen als PDF-Datei exportieren");
+    expect(proposedName()).toBe("Stundenplan_2026-2027_Alle_Klassen.pdf");
+    expect(plans()).toEqual(["Klasse 1a", "Klasse 1b"]);
+    expect(invoke).toHaveBeenCalledWith("save_file", { path: "/tmp/plan", data: [3] });
+
+    await click("Klasse 1b als PDF-Datei exportieren");
+    expect(plans()).toEqual(["Klasse 1b"]);
+
+    await showTeachers();
+    await click("Abel, Kim (Ab) als PDF-Datei exportieren");
+    expect(plans()).toEqual(["Ab"]);
   });
 
   it("writes nothing when the dialog is cancelled", async () => {
     vi.mocked(save).mockResolvedValue(null);
-    await click("Alle Klassen exportieren");
+    await click("Alle Klassen als Excel-Datei exportieren");
     expect(invoke).not.toHaveBeenCalled();
   });
 });
