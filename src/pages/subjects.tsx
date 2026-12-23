@@ -13,12 +13,14 @@ import type { Subject } from "@/types";
 function CategoryBadge({ category }: { category: import("@/types").SubjectCategory }) {
   const label = SUBJECT_CATEGORIES.find((c) => c.value === category)?.label ?? category;
   const styles: Record<string, string> = {
-    main:     "bg-blue-100 text-blue-800 border-blue-200",
-    minor:    "bg-gray-100 text-gray-700 border-gray-200",
+    main: "bg-blue-100 text-blue-800 border-blue-200",
+    minor: "bg-gray-100 text-gray-700 border-gray-200",
     activity: "bg-purple-100 text-purple-800 border-purple-200",
   };
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${styles[category] ?? styles.minor}`}>
+    <span
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${styles[category] ?? styles.minor}`}
+    >
       {label}
     </span>
   );
@@ -35,16 +37,23 @@ export function SubjectsPage() {
 
   const handleSort = (key: string) => {
     if (key === sortKey) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    else { setSortKey(key); setSortDir("asc"); }
+    else {
+      setSortKey(key);
+      setSortDir("asc");
+    }
   };
 
   const sorted = [...subjects].sort((a, b) => {
     const dir = sortDir === "asc" ? 1 : -1;
     switch (sortKey) {
-      case "name":     return a.name.localeCompare(b.name) * dir;
-      case "grades":   return (a.grade_configs.length - b.grade_configs.length) * dir;
-      case "category": return a.category.localeCompare(b.category) * dir;
-      default:         return 0;
+      case "name":
+        return a.name.localeCompare(b.name) * dir;
+      case "grades":
+        return (a.grade_configs.length - b.grade_configs.length) * dir;
+      case "category":
+        return a.category.localeCompare(b.category) * dir;
+      default:
+        return 0;
     }
   });
 
@@ -128,15 +137,36 @@ export function SubjectsPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-200">
-                <SortHeader label="Fach"          sortKey="name"     currentKey={sortKey} currentDir={sortDir} onSort={handleSort} />
-                <SortHeader label="Klassenstufen" sortKey="grades"   currentKey={sortKey} currentDir={sortDir} onSort={handleSort} />
-                <SortHeader label="Kategorie"     sortKey="category" currentKey={sortKey} currentDir={sortDir} onSort={handleSort} />
+                <SortHeader
+                  label="Fach"
+                  sortKey="name"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortHeader
+                  label="Klassenstufen"
+                  sortKey="grades"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortHeader
+                  label="Kategorie"
+                  sortKey="category"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
                 <th className="p-3 w-24"></th>
               </tr>
             </thead>
             <tbody>
               {sorted.map((subject) => (
-                <tr key={subject.id} className="border-t hover:bg-blue-50/60 transition-colors cursor-default">
+                <tr
+                  key={subject.id}
+                  className="border-t hover:bg-blue-50/60 transition-colors cursor-default"
+                >
                   <td className="p-3 font-medium">{subject.name}</td>
                   <td className="p-3">
                     <div className="flex gap-1 flex-wrap">
@@ -145,7 +175,12 @@ export function SubjectsPage() {
                           Kl. {gc.grade_level}
                           {gc.category_override && (
                             <span className="ml-1 opacity-60">
-                              ({SUBJECT_CATEGORIES.find((c) => c.value === gc.category_override)?.label})
+                              (
+                              {
+                                SUBJECT_CATEGORIES.find((c) => c.value === gc.category_override)
+                                  ?.label
+                              }
+                              )
                             </span>
                           )}
                         </Badge>
@@ -157,18 +192,10 @@ export function SubjectsPage() {
                   </td>
                   <td className="p-3">
                     <div className="flex gap-1 justify-end">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => openEdit(subject)}
-                      >
+                      <Button variant="ghost" size="icon" onClick={() => openEdit(subject)}>
                         <Pencil className="h-4 w-4" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(subject)}
-                      >
+                      <Button variant="ghost" size="icon" onClick={() => handleDelete(subject)}>
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </div>

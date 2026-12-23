@@ -27,7 +27,8 @@ export interface LessonPart {
   tooltip: string;
 }
 
-export const hasSecondTeacher = (e: TimetableEntry) => e.is_double_staffed && !!e.second_teacher_abbreviation;
+export const hasSecondTeacher = (e: TimetableEntry) =>
+  e.is_double_staffed && !!e.second_teacher_abbreviation;
 
 function describeSecondTeacher(e: TimetableEntry): string {
   if (!hasSecondTeacher(e)) return "";

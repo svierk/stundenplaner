@@ -44,10 +44,16 @@ describe("getTeacherParts", () => {
   });
 
   it("combines the classes of a shared lesson", () => {
-    const lessons = ["1a", "1b", "1c"].map((class_name, i) => makeEntry({ id: i, class_id: i, class_name }));
+    const lessons = ["1a", "1b", "1c"].map((class_name, i) =>
+      makeEntry({ id: i, class_id: i, class_name }),
+    );
     const parts = getTeacherParts(lessons, 1);
     expect(parts).toHaveLength(1);
-    expect(parts[0]).toMatchObject({ detail: "1a, 1b, 1c", colleague: undefined, isHighlighted: false });
+    expect(parts[0]).toMatchObject({
+      detail: "1a, 1b, 1c",
+      colleague: undefined,
+      isHighlighted: false,
+    });
   });
 });
 

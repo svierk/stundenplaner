@@ -1,5 +1,9 @@
 # 🏫 Stundenplaner
 
+[![Validation](https://github.com/svierk/stundenplaner/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/svierk/stundenplaner/actions/workflows/ci.yml)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=svierk_stundenplaner&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=svierk_stundenplaner)
+[![codecov](https://codecov.io/gh/svierk/stundenplaner/branch/main/graph/badge.svg)](https://codecov.io/gh/svierk/stundenplaner)
+
 **Dynamischer Stundenplan-Generator für Grundschulen**
 
 Eine Desktop-Anwendung zur automatischen Erstellung von Wochenstundenplänen für Grundschulen. Fächer, Lehrkräfte und Klassen einmalig konfigurieren – die App erstellt einen optimierten Stundenplan und exportiert ihn nach Excel oder als PDF.
@@ -87,8 +91,15 @@ npm run tauri build
 | `npm run tauri build` | Produktions-Desktop-App erstellen |
 | `npm run test` | Unit-Tests ausführen (Watch-Modus) |
 | `npm run test:run` | Unit-Tests einmalig ausführen |
-| `npm run lint` | ESLint ausführen |
-| `npm run format` | Mit Prettier formatieren |
+| `npm run test:coverage` | Unit-Tests mit Testabdeckung ausführen, Bericht in `coverage/` |
+| `npm run lint` | Code mit ESLint prüfen (`lint:fix` behebt Fehler automatisch) |
+| `npm run prettier` | Formatierung mit Prettier prüfen (`prettier:fix` formatiert den Code) |
+
+### Qualitätsprüfungen
+
+Vor jedem Commit prüft ein Git-Hook ([husky](https://github.com/typicode/husky) und [lint-staged](https://github.com/lint-staged/lint-staged)) Formatierung und Code. Er wird mit `npm install` eingerichtet.
+
+Bei jedem Pull Request laufen in der CI Prettier, ESLint, die Unit-Tests und der Build. [SonarQube Cloud](https://sonarcloud.io/project/overview?id=svierk_stundenplaner) bewertet dort zusätzlich die Codequalität, [Codecov](https://codecov.io/gh/svierk/stundenplaner) die Testabdeckung.
 
 ---
 

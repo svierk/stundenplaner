@@ -20,21 +20,28 @@ export function ClassesPage() {
 
   const handleSort = (key: string) => {
     if (key === sortKey) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    else { setSortKey(key); setSortDir("asc"); }
+    else {
+      setSortKey(key);
+      setSortDir("asc");
+    }
   };
 
   const sorted = [...classes].sort((a, b) => {
     const dir = sortDir === "asc" ? 1 : -1;
     switch (sortKey) {
-      case "name":    return a.name.localeCompare(b.name) * dir;
+      case "name":
+        return a.name.localeCompare(b.name) * dir;
       case "teacher": {
         const ta = teachers.find((t) => t.own_class_id === a.id)?.last_name ?? "";
         const tb = teachers.find((t) => t.own_class_id === b.id)?.last_name ?? "";
         return ta.localeCompare(tb) * dir;
       }
-      case "grade":   return (a.grade_level - b.grade_level) * dir;
-      case "free":    return ((a.allow_free_periods ? 1 : 0) - (b.allow_free_periods ? 1 : 0)) * dir;
-      default:        return 0;
+      case "grade":
+        return (a.grade_level - b.grade_level) * dir;
+      case "free":
+        return ((a.allow_free_periods ? 1 : 0) - (b.allow_free_periods ? 1 : 0)) * dir;
+      default:
+        return 0;
     }
   });
 
@@ -118,16 +125,43 @@ export function ClassesPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-200">
-                <SortHeader label="Klasse"        sortKey="name"    currentKey={sortKey} currentDir={sortDir} onSort={handleSort} />
-                <SortHeader label="Klassenleitung" sortKey="teacher" currentKey={sortKey} currentDir={sortDir} onSort={handleSort} />
-                <SortHeader label="Stufe"         sortKey="grade"   currentKey={sortKey} currentDir={sortDir} onSort={handleSort} />
-                <SortHeader label="Freistunden"   sortKey="free"    currentKey={sortKey} currentDir={sortDir} onSort={handleSort} />
+                <SortHeader
+                  label="Klasse"
+                  sortKey="name"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortHeader
+                  label="Klassenleitung"
+                  sortKey="teacher"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortHeader
+                  label="Stufe"
+                  sortKey="grade"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortHeader
+                  label="Freistunden"
+                  sortKey="free"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
                 <th className="p-3 w-24"></th>
               </tr>
             </thead>
             <tbody>
               {sorted.map((cls) => (
-                <tr key={cls.id} className="border-t hover:bg-blue-50/60 transition-colors cursor-default">
+                <tr
+                  key={cls.id}
+                  className="border-t hover:bg-blue-50/60 transition-colors cursor-default"
+                >
                   <td className="p-3 font-medium">{cls.name}</td>
                   <td className="p-3 text-muted-foreground">
                     {(() => {

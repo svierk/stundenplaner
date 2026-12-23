@@ -57,7 +57,12 @@ export interface Subject {
 export interface SubjectFormData {
   name: string;
   category: SubjectCategory;
-  grade_configs: { grade_level: GradeLevel; hours_per_week: number; category_override?: SubjectCategory; prefer_double_periods?: boolean }[];
+  grade_configs: {
+    grade_level: GradeLevel;
+    hours_per_week: number;
+    category_override?: SubjectCategory;
+    prefer_double_periods?: boolean;
+  }[];
   allowed_days: Weekday[];
   allowed_slots: number[];
   no_double_periods: boolean;

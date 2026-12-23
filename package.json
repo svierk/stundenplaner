@@ -11,12 +11,18 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
+    "prettier": "prettier \"**/*.{ts,tsx,css,html,js,json,yaml,yml}\" --check",
+    "prettier:fix": "prettier \"**/*.{ts,tsx,css,html,js,json,yaml,yml}\" --write",
     "test": "vitest",
     "test:run": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "precommit": "lint-staged && npm run lint",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,css,html,js,json,yaml,yml}": "prettier --check"
   },
   "dependencies": {
     "@radix-ui/react-checkbox": "^1.4.6",
@@ -54,12 +60,15 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "autoprefixer": "^10.7.1",
     "eslint": "^9.39.5",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
+    "husky": "^9.1.7",
     "jsdom": "^31.3.0",
+    "lint-staged": "^17.7.1",
     "postcss": "^8.5.35",
     "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",

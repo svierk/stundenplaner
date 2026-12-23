@@ -17,7 +17,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Subject, SubjectFormData, Weekday, GradeLevel, SubjectCategory, SchoolClass } from "@/types";
+import type {
+  Subject,
+  SubjectFormData,
+  Weekday,
+  GradeLevel,
+  SubjectCategory,
+  SchoolClass,
+} from "@/types";
 import { WEEKDAYS, GRADE_LEVELS, MAX_SLOTS_PER_DAY, SUBJECT_CATEGORIES } from "@/types";
 
 interface SubjectFormProps {
@@ -36,7 +43,14 @@ const defaultGradeConfig = (grade: GradeLevel) => ({
   prefer_double_periods: false,
 });
 
-export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, allClasses }: SubjectFormProps) {
+export function SubjectForm({
+  open,
+  onClose,
+  onSubmit,
+  initial,
+  allSubjects,
+  allClasses,
+}: SubjectFormProps) {
   const [name, setName] = useState(initial?.name ?? "");
   const [category, setCategory] = useState<SubjectCategory>(initial?.category ?? "minor");
   const [gradeConfigs, setGradeConfigs] = useState(
@@ -96,7 +110,7 @@ export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, all
 
   const toggleDay = (day: Weekday) => {
     setAllowedDays((prev) =>
-      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort() as Weekday[],
+      prev.includes(day) ? prev.filter((d) => d !== day) : ([...prev, day].sort() as Weekday[]),
     );
   };
 
@@ -185,7 +199,9 @@ export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, all
                 </SelectTrigger>
                 <SelectContent>
                   {SUBJECT_CATEGORIES.map((c) => (
-                    <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                    <SelectItem key={c.value} value={c.value}>
+                      {c.label}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -212,10 +228,7 @@ export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, all
                     return (
                       <tr key={grade} className="border-t">
                         <td className="p-2">
-                          <Checkbox
-                            checked={active}
-                            onCheckedChange={() => toggleGrade(grade)}
-                          />
+                          <Checkbox checked={active} onCheckedChange={() => toggleGrade(grade)} />
                         </td>
                         <td className="p-2 font-medium">Klasse {grade}</td>
                         <td className="p-2">
@@ -236,7 +249,7 @@ export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, all
                             onValueChange={(v) =>
                               updateGradeCategoryOverride(
                                 grade,
-                                v === "inherit" ? undefined : v as SubjectCategory,
+                                v === "inherit" ? undefined : (v as SubjectCategory),
                               )
                             }
                           >
@@ -248,7 +261,9 @@ export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, all
                                 <span className="text-muted-foreground">Standard</span>
                               </SelectItem>
                               {SUBJECT_CATEGORIES.map((c) => (
-                                <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                                <SelectItem key={c.value} value={c.value}>
+                                  {c.label}
+                                </SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
@@ -258,7 +273,9 @@ export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, all
                             aria-label={`Doppelstunde in Klasse ${grade} bevorzugt`}
                             disabled={!active || noDoublePeriods || noRepeatPerDay}
                             checked={config?.prefer_double_periods ?? false}
-                            onCheckedChange={(checked) => updateGradePreferDouble(grade, checked === true)}
+                            onCheckedChange={(checked) =>
+                              updateGradePreferDouble(grade, checked === true)
+                            }
                           />
                         </td>
                       </tr>
@@ -290,14 +307,13 @@ export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, all
           <div className="space-y-2">
             <Label>
               Erlaubte Unterrichtsstunden{" "}
-              <span className="text-muted-foreground font-normal">(leer = alle Stunden erlaubt)</span>
+              <span className="text-muted-foreground font-normal">
+                (leer = alle Stunden erlaubt)
+              </span>
             </Label>
             <div className="flex gap-2 flex-wrap">
               {Array.from({ length: MAX_SLOTS_PER_DAY }, (_, i) => i + 1).map((slot) => (
-                <label
-                  key={slot}
-                  className="flex items-center gap-1.5 cursor-pointer select-none"
-                >
+                <label key={slot} className="flex items-center gap-1.5 cursor-pointer select-none">
                   <Checkbox
                     checked={allowedSlots.includes(slot)}
                     onCheckedChange={() => toggleSlot(slot)}
@@ -352,7 +368,9 @@ export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, all
                   if (!v) setNoParallelSubjectIds([]);
                 }}
               />
-              <Label htmlFor="noParallelClasses">Kein Parallelunterricht (klassenübergreifend)</Label>
+              <Label htmlFor="noParallelClasses">
+                Kein Parallelunterricht (klassenübergreifend)
+              </Label>
             </div>
 
             {noParallelClasses && otherSubjects.length > 0 && (
@@ -382,7 +400,9 @@ export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, all
           <div className="space-y-1.5">
             <Label>
               Findet nicht statt in{" "}
-              <span className="text-muted-foreground font-normal">(leer = gilt für alle Klassen der konfigurierten Stufen)</span>
+              <span className="text-muted-foreground font-normal">
+                (leer = gilt für alle Klassen der konfigurierten Stufen)
+              </span>
             </Label>
             {allClasses.length === 0 ? (
               <p className="text-xs text-muted-foreground pl-1">Noch keine Klassen angelegt.</p>
@@ -412,7 +432,10 @@ export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, all
             <div className="space-y-1.5">
               <Label className="text-sm">
                 Wird für folgende Klassen gleichzeitig von derselben Lehrkraft unterrichtet
-                <span className="text-muted-foreground font-normal"> (leer = kein gemeinsamer Unterricht)</span>
+                <span className="text-muted-foreground font-normal">
+                  {" "}
+                  (leer = kein gemeinsamer Unterricht)
+                </span>
               </Label>
               {allClasses.length === 0 ? (
                 <p className="text-xs text-muted-foreground pl-1">Noch keine Klassen angelegt.</p>
@@ -438,10 +461,15 @@ export function SubjectForm({ open, onClose, onSubmit, initial, allSubjects, all
             <div className="space-y-1.5">
               <Label className="text-sm">
                 Findet parallel zu folgenden Fächern statt (pro Klasse, eigene Lehrkraft)
-                <span className="text-muted-foreground font-normal"> (Pflichtbedingung, Mehrfachauswahl möglich)</span>
+                <span className="text-muted-foreground font-normal">
+                  {" "}
+                  (Pflichtbedingung, Mehrfachauswahl möglich)
+                </span>
               </Label>
               {otherSubjects.length === 0 ? (
-                <p className="text-xs text-muted-foreground pl-1">Noch keine anderen Fächer vorhanden.</p>
+                <p className="text-xs text-muted-foreground pl-1">
+                  Noch keine anderen Fächer vorhanden.
+                </p>
               ) : (
                 <div className="rounded-md border border-gray-200 p-2 max-h-32 overflow-y-auto space-y-1 bg-white">
                   {otherSubjects.map((s) => (

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarDays, Play, Trash2, AlertTriangle, ChevronDown, Loader2, Settings2, Table2, Upload } from "lucide-react";
+import { CalendarDays, Play, Trash2, Loader2, Settings2, Table2, Upload } from "lucide-react";
 import { ExportButtons, type ExportFormat } from "@/components/timetable/export-buttons";
 import { getClassParts, getTeacherParts } from "@/components/timetable/lesson-parts";
 import { LessonTile, TILE_HEIGHT } from "@/components/timetable/lesson-tile";
 import { ManageDialog } from "@/components/timetable/manage-dialog";
+import { WarningsPanel } from "@/components/timetable/warnings-panel";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile } from "@tauri-apps/plugin-fs";
 import { invoke } from "@tauri-apps/api/core";
@@ -82,7 +83,8 @@ function isValidSwap(
 
   if (sS.no_parallel_classes) {
     // No other class may have the same subject at the target slot
-    if (atTargetAfter.some((e) => e.subject_id === sS.id && e.class_id !== src.class_id)) return false;
+    if (atTargetAfter.some((e) => e.subject_id === sS.id && e.class_id !== src.class_id))
+      return false;
     // No explicitly listed subject may be at the target slot
     if (sS.no_parallel_subject_ids.some((id) => atTargetAfter.some((e) => e.subject_id === id)))
       return false;
@@ -90,13 +92,19 @@ function isValidSwap(
 
   if (sS.no_double_periods) {
     const othersOnDay = allEntries.filter(
-      (e) => e.class_id === src.class_id && e.subject_id === sS.id && e.day === dT && e.id !== src.id,
+      (e) =>
+        e.class_id === src.class_id && e.subject_id === sS.id && e.day === dT && e.id !== src.id,
     );
     if (othersOnDay.some((e) => Math.abs(e.slot - slT) === 1)) return false;
   }
 
   if (sS.no_repeat_per_day) {
-    if (allEntries.some((e) => e.class_id === src.class_id && e.subject_id === sS.id && e.day === dT && e.id !== src.id))
+    if (
+      allEntries.some(
+        (e) =>
+          e.class_id === src.class_id && e.subject_id === sS.id && e.day === dT && e.id !== src.id,
+      )
+    )
       return false;
   }
 
@@ -113,20 +121,27 @@ function isValidSwap(
   }
 
   if (sT.no_parallel_classes) {
-    if (atSourceAfter.some((e) => e.subject_id === sT.id && e.class_id !== tgt.class_id)) return false;
+    if (atSourceAfter.some((e) => e.subject_id === sT.id && e.class_id !== tgt.class_id))
+      return false;
     if (sT.no_parallel_subject_ids.some((id) => atSourceAfter.some((e) => e.subject_id === id)))
       return false;
   }
 
   if (sT.no_double_periods) {
     const othersOnDay = allEntries.filter(
-      (e) => e.class_id === tgt.class_id && e.subject_id === sT.id && e.day === dS && e.id !== tgt.id,
+      (e) =>
+        e.class_id === tgt.class_id && e.subject_id === sT.id && e.day === dS && e.id !== tgt.id,
     );
     if (othersOnDay.some((e) => Math.abs(e.slot - slS) === 1)) return false;
   }
 
   if (sT.no_repeat_per_day) {
-    if (allEntries.some((e) => e.class_id === tgt.class_id && e.subject_id === sT.id && e.day === dS && e.id !== tgt.id))
+    if (
+      allEntries.some(
+        (e) =>
+          e.class_id === tgt.class_id && e.subject_id === sT.id && e.day === dS && e.id !== tgt.id,
+      )
+    )
       return false;
   }
 
@@ -137,14 +152,26 @@ export function TimetablePage() {
   const { subjects, fetch: fetchSubjects } = useSubjectStore();
   const { teachers, fetch: fetchTeachers } = useTeacherStore();
   const { classes, fetch: fetchClasses } = useClassStore();
-  const { timetables, activeTimetable, loading, fetch: fetchTimetables, save: saveTimetable, rename, remove, removeMany, setActive, swapEntries } = useTimetableStore();
+  const {
+    timetables,
+    activeTimetable,
+    loading,
+    fetch: fetchTimetables,
+    save: saveTimetable,
+    rename,
+    remove,
+    removeMany,
+    setActive,
+    swapEntries,
+  } = useTimetableStore();
   const { configs: gradeLevelConfigs, fetch: fetchGradeLevelConfigs } = useGradeLevelStore();
   const { toast } = useToast();
 
   const [generating, setGenerating] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
-  const [warningsOpen, setWarningsOpen] = useState(false);
-  const [schoolYear, setSchoolYear] = useState(`${new Date().getFullYear()}/${new Date().getFullYear() + 1}`);
+  const [schoolYear, setSchoolYear] = useState(
+    `${new Date().getFullYear()}/${new Date().getFullYear() + 1}`,
+  );
   const [viewMode, setViewMode] = useState<"classes" | "teachers">("classes");
   const [selectedClassName, setSelectedClassName] = useState<string>("all");
   const [selectedTeacherAbbr, setSelectedTeacherAbbr] = useState<string>("all");
@@ -159,9 +186,6 @@ export function TimetablePage() {
     fetchTimetables();
     fetchGradeLevelConfigs();
   }, [fetchSubjects, fetchTeachers, fetchClasses, fetchTimetables, fetchGradeLevelConfigs]);
-
-  // Collapse warnings panel whenever the active timetable changes
-  useEffect(() => { setWarningsOpen(false); }, [activeTimetable?.id]);
 
   const handleGenerate = async () => {
     if (teachers.length === 0 || classes.length === 0 || subjects.length === 0) {
@@ -181,7 +205,11 @@ export function TimetablePage() {
       const result = generateTimetable(teachers, classes, subjects, gradeLevelConfigs);
 
       const now = new Date();
-      const date = now.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+      const date = now.toLocaleDateString("de-DE", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
       const time = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
       const name = `Stundenplan ${schoolYear} (erstellt am ${date} ${time})`;
 
@@ -242,7 +270,11 @@ export function TimetablePage() {
       });
       toast({ title: "Stundenplan gespeichert", description: destPath });
     } catch (err) {
-      toast({ variant: "destructive", title: "Speichern fehlgeschlagen", description: String(err) });
+      toast({
+        variant: "destructive",
+        title: "Speichern fehlgeschlagen",
+        description: String(err),
+      });
     }
   };
 
@@ -330,9 +362,7 @@ export function TimetablePage() {
   const allEntries = activeTimetable?.entries ?? [];
 
   const displayedClasses =
-    selectedClassName === "all"
-      ? classes
-      : classes.filter((c) => c.name === selectedClassName);
+    selectedClassName === "all" ? classes : classes.filter((c) => c.name === selectedClassName);
 
   const displayedTeachers =
     selectedTeacherAbbr === "all"
@@ -376,9 +406,11 @@ export function TimetablePage() {
             </>
           )}
           <Button onClick={handleGenerate} disabled={generating}>
-            {generating
-              ? <Loader2 className="h-4 w-4 animate-spin" />
-              : <Play className="h-4 w-4" />}
+            {generating ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Play className="h-4 w-4" />
+            )}
             {generating ? "Generieren..." : "Stundenplan generieren"}
           </Button>
         </div>
@@ -452,26 +484,8 @@ export function TimetablePage() {
         )}
       </div>
 
-      {(activeTimetable?.warnings?.length ?? 0) > 0 && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 overflow-hidden">
-          <button
-            onClick={() => setWarningsOpen((o) => !o)}
-            className="w-full flex items-center justify-between px-3 py-2.5 text-amber-800 hover:bg-amber-100 transition-colors"
-          >
-            <div className="flex items-center gap-2 font-medium text-sm">
-              <AlertTriangle className="h-4 w-4" />
-              {activeTimetable!.warnings.length} {activeTimetable!.warnings.length === 1 ? "Warnung" : "Warnungen"}
-            </div>
-            <ChevronDown className={`h-4 w-4 transition-transform ${warningsOpen ? "rotate-180" : ""}`} />
-          </button>
-          {warningsOpen && (
-            <div className="border-t border-amber-200 px-3 py-2 space-y-1">
-              {activeTimetable!.warnings.map((w, i) => (
-                <p key={i} className="text-sm text-amber-700 pl-6">{w}</p>
-              ))}
-            </div>
-          )}
-        </div>
+      {activeTimetable && activeTimetable.warnings.length > 0 && (
+        <WarningsPanel key={activeTimetable.id} warnings={activeTimetable.warnings} />
       )}
 
       {activeTimetable && (
@@ -534,11 +548,7 @@ export function TimetablePage() {
               )}
             </div>
 
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => handleDelete(activeTimetable)}
-            >
+            <Button variant="ghost" size="sm" onClick={() => handleDelete(activeTimetable)}>
               <Trash2 className="h-4 w-4 text-destructive" />
               Löschen
             </Button>
@@ -579,7 +589,11 @@ export function TimetablePage() {
                         if (matching[0].id === de.id) return;
                         if (!isValidSwap(de, matching[0], allEntries, subjects)) return;
                         swapEntries(de.id, matching[0].id).catch((err) => {
-                          toast({ variant: "destructive", title: "Fehler beim Tauschen", description: String(err) });
+                          toast({
+                            variant: "destructive",
+                            title: "Fehler beim Tauschen",
+                            description: String(err),
+                          });
                         });
                       }}
                       onDragEnd={() => {
@@ -616,7 +630,9 @@ export function TimetablePage() {
                       }
                       entries={entries}
                       maxSlot={maxSlot}
-                      renderCell={(lessons) => <LessonTile parts={getTeacherParts(lessons, teacher.id)} />}
+                      renderCell={(lessons) => (
+                        <LessonTile parts={getTeacherParts(lessons, teacher.id)} />
+                      )}
                     />
                   );
                 })}
@@ -635,7 +651,9 @@ export function TimetablePage() {
             <>
               <CalendarDays className="h-8 w-8 opacity-30" />
               <p className="text-sm">Kein Stundenplan ausgewählt</p>
-              <p className="text-xs opacity-60">Nutze den Button oben rechts, um einen neuen Stundenplan zu generieren.</p>
+              <p className="text-xs opacity-60">
+                Nutze den Button oben rechts, um einen neuen Stundenplan zu generieren.
+              </p>
             </>
           )}
         </div>
@@ -795,11 +813,15 @@ function TimetableGrid({
                         {lessons.length > 0 ? (
                           <div
                             className={`rounded ${TILE_HEIGHT}${ds === "source" ? " opacity-50" : ds === "valid-target" ? " ring-2 ring-blue-400" : ""}`}
-                            onPointerDown={onCellDragStart ? (e) => handlePointerDown(e, day, slot) : undefined}
+                            onPointerDown={
+                              onCellDragStart ? (e) => handlePointerDown(e, day, slot) : undefined
+                            }
                             onPointerMove={onCellDragStart ? handlePointerMove : undefined}
                             onPointerUp={onCellDragStart ? handlePointerUp : undefined}
                             onPointerCancel={onCellDragStart ? handlePointerCancel : undefined}
-                            style={onCellDragStart ? { cursor: "grab", userSelect: "none" } : undefined}
+                            style={
+                              onCellDragStart ? { cursor: "grab", userSelect: "none" } : undefined
+                            }
                           >
                             {renderCell(lessons)}
                           </div>

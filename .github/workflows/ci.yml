@@ -1,7 +1,8 @@
 name: Validation
 
-# Validates changes to this repository: runs the unit tests, builds the frontend
-# and compiles the Tauri backend. Dependabot pull requests merge themselves once
+# Validates changes to this repository: checks formatting and code quality, runs
+# the unit tests with coverage reporting, builds the frontend and compiles the
+# Tauri backend. Dependabot pull requests merge themselves once
 # these checks are green (see dependabot-auto-merge.yml).
 #
 # Every `uses:` reference is pinned to an exact release tag so an update is
@@ -29,6 +30,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
+          fetch-depth: 0 # disabling shallow clones improves the relevancy of the Sonar analysis
           persist-credentials: false # the GITHUB_TOKEN is not needed after the checkout - don't leave it in .git/config
 
       # NODE_VERSION_OVERRIDE is a repository variable; unset it to fall back
@@ -45,8 +47,30 @@ jobs:
       - name: Install Dependencies
         run: npm ci --ignore-scripts
 
+      - name: Check Prettier
+        run: npm run prettier
+
+      - name: Check ESLint
+        run: npm run lint
+
       - name: Unit Tests
-        run: npm run test:run
+        run: npm run test:coverage
+
+      # Pull requests from forks have no access to secrets, so the two upload
+      # steps below are skipped there. The rest still runs, which keeps the
+      # required "Build" check passable for external contributions. Dependabot
+      # reads its own secrets, so both tokens are stored there as well.
+      - name: SonarCloud Scan
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: SonarSource/sonarqube-scan-action@v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+      - name: Codecov Coverage Upload
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: codecov/codecov-action@v7.1.1
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
       # Checks the types as well: the script runs tsc before the Vite build.
       - name: Build

@@ -30,7 +30,12 @@ export function LessonTile({ parts }: { parts: LessonPart[] }) {
           <div className="truncate font-medium">{part.subject}</div>
           <div className={`text-muted-foreground ${isStacked ? "shrink-0" : "line-clamp-2"}`}>
             {part.detail}
-            {part.colleague && <span className={part.isHighlighted ? "text-emerald-700" : "text-primary"}> {part.colleague}</span>}
+            {part.colleague && (
+              <span className={part.isHighlighted ? "text-emerald-700" : "text-primary"}>
+                {" "}
+                {part.colleague}
+              </span>
+            )}
           </div>
         </div>
       ))}

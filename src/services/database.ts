@@ -48,23 +48,41 @@ export async function getDb(): Promise<Database> {
     )`);
     // ALTER TABLE doesn't support IF NOT EXISTS in SQLite; catch the benign "duplicate column" error.
     try {
-      await db.execute("ALTER TABLE subjects ADD COLUMN no_double_staffing INTEGER NOT NULL DEFAULT 0");
-    } catch { /* column already exists */ }
+      await db.execute(
+        "ALTER TABLE subjects ADD COLUMN no_double_staffing INTEGER NOT NULL DEFAULT 0",
+      );
+    } catch {
+      /* column already exists */
+    }
     try {
-      await db.execute("ALTER TABLE subjects ADD COLUMN no_repeat_per_day INTEGER NOT NULL DEFAULT 0");
-    } catch { /* column already exists */ }
+      await db.execute(
+        "ALTER TABLE subjects ADD COLUMN no_repeat_per_day INTEGER NOT NULL DEFAULT 0",
+      );
+    } catch {
+      /* column already exists */
+    }
     try {
-      await db.execute("ALTER TABLE subjects ADD COLUMN must_be_boundary INTEGER NOT NULL DEFAULT 0");
-    } catch { /* column already exists */ }
+      await db.execute(
+        "ALTER TABLE subjects ADD COLUMN must_be_boundary INTEGER NOT NULL DEFAULT 0",
+      );
+    } catch {
+      /* column already exists */
+    }
     try {
       await db.execute("ALTER TABLE timetables ADD COLUMN warnings TEXT NOT NULL DEFAULT '[]'");
-    } catch { /* column already exists */ }
+    } catch {
+      /* column already exists */
+    }
     try {
       await db.execute("ALTER TABLE subjects ADD COLUMN category TEXT NOT NULL DEFAULT 'minor'");
-    } catch { /* column already exists */ }
+    } catch {
+      /* column already exists */
+    }
     try {
       await db.execute("ALTER TABLE subject_grade_configs ADD COLUMN category_override TEXT");
-    } catch { /* column already exists */ }
+    } catch {
+      /* column already exists */
+    }
     // Everything from migration 19 on is only created by the migrations: adding it here
     // as well would make them fail.
   }
@@ -73,7 +91,17 @@ export async function getDb(): Promise<Database> {
 
 // ─── Subjects ────────────────────────────────────────────────────────────────
 
-type SubjectRow = { id: number; name: string; created_at: string; category: string; no_double_periods: number; no_double_staffing: number; no_repeat_per_day: number; must_be_boundary: number; no_parallel_classes: number };
+type SubjectRow = {
+  id: number;
+  name: string;
+  created_at: string;
+  category: string;
+  no_double_periods: number;
+  no_double_staffing: number;
+  no_repeat_per_day: number;
+  must_be_boundary: number;
+  no_parallel_classes: number;
+};
 type GradeConfigRow = {
   id: number;
   subject_id: number;
@@ -123,10 +151,12 @@ export async function getSubjects(): Promise<Subject[]> {
 
   return rows.map((r) => {
     // Collect all partner subject IDs from both directions
-    const partnerSubjectIds = Array.from(new Set([
-      ...parallelPartners.filter((p) => p.subject_id === r.id).map((p) => p.partner_subject_id),
-      ...parallelPartners.filter((p) => p.partner_subject_id === r.id).map((p) => p.subject_id),
-    ]));
+    const partnerSubjectIds = Array.from(
+      new Set([
+        ...parallelPartners.filter((p) => p.subject_id === r.id).map((p) => p.partner_subject_id),
+        ...parallelPartners.filter((p) => p.partner_subject_id === r.id).map((p) => p.subject_id),
+      ]),
+    );
 
     return {
       id: r.id,
@@ -138,13 +168,13 @@ export async function getSubjects(): Promise<Subject[]> {
       no_repeat_per_day: r.no_repeat_per_day === 1,
       must_be_boundary: r.must_be_boundary === 1,
       no_parallel_classes: r.no_parallel_classes === 1,
-      no_parallel_subject_ids: Array.from(new Set([
-        ...noParallelWith.filter((n) => n.subject_id === r.id).map((n) => n.other_subject_id),
-        ...noParallelWith.filter((n) => n.other_subject_id === r.id).map((n) => n.subject_id),
-      ])),
-      coupled_class_ids: coupledClasses
-        .filter((c) => c.subject_id === r.id)
-        .map((c) => c.class_id),
+      no_parallel_subject_ids: Array.from(
+        new Set([
+          ...noParallelWith.filter((n) => n.subject_id === r.id).map((n) => n.other_subject_id),
+          ...noParallelWith.filter((n) => n.other_subject_id === r.id).map((n) => n.subject_id),
+        ]),
+      ),
+      coupled_class_ids: coupledClasses.filter((c) => c.subject_id === r.id).map((c) => c.class_id),
       excluded_class_ids: excludedClasses
         .filter((e) => e.subject_id === r.id)
         .map((e) => e.class_id),
@@ -155,7 +185,9 @@ export async function getSubjects(): Promise<Subject[]> {
           ...g,
           grade_level: g.grade_level as GradeLevel,
           hours_per_week: g.hours_per_week,
-          category_override: g.category_override ? g.category_override as SubjectCategory : undefined,
+          category_override: g.category_override
+            ? (g.category_override as SubjectCategory)
+            : undefined,
           prefer_double_periods: g.prefer_double_periods === 1,
         })),
       allowed_days: allowedDays
@@ -174,7 +206,15 @@ export async function createSubject(data: SubjectFormData): Promise<number> {
   const db = await getDb();
   const result = await db.execute(
     "INSERT INTO subjects (name, category, no_double_periods, no_double_staffing, no_repeat_per_day, must_be_boundary, no_parallel_classes) VALUES (?,?,?,?,?,?,?)",
-    [data.name, data.category, data.no_double_periods ? 1 : 0, data.no_double_staffing ? 1 : 0, data.no_repeat_per_day ? 1 : 0, data.must_be_boundary ? 1 : 0, data.no_parallel_classes ? 1 : 0],
+    [
+      data.name,
+      data.category,
+      data.no_double_periods ? 1 : 0,
+      data.no_double_staffing ? 1 : 0,
+      data.no_repeat_per_day ? 1 : 0,
+      data.must_be_boundary ? 1 : 0,
+      data.no_parallel_classes ? 1 : 0,
+    ],
   );
   const id = result.lastInsertId as number;
   await _saveSubjectRelations(db, id, data);
@@ -185,7 +225,16 @@ export async function updateSubject(id: number, data: SubjectFormData): Promise<
   const db = await getDb();
   await db.execute(
     "UPDATE subjects SET name = ?, category = ?, no_double_periods = ?, no_double_staffing = ?, no_repeat_per_day = ?, must_be_boundary = ?, no_parallel_classes = ? WHERE id = ?",
-    [data.name, data.category, data.no_double_periods ? 1 : 0, data.no_double_staffing ? 1 : 0, data.no_repeat_per_day ? 1 : 0, data.must_be_boundary ? 1 : 0, data.no_parallel_classes ? 1 : 0, id],
+    [
+      data.name,
+      data.category,
+      data.no_double_periods ? 1 : 0,
+      data.no_double_staffing ? 1 : 0,
+      data.no_repeat_per_day ? 1 : 0,
+      data.must_be_boundary ? 1 : 0,
+      data.no_parallel_classes ? 1 : 0,
+      id,
+    ],
   );
   await db.execute("DELETE FROM subject_grade_configs WHERE subject_id = ?", [id]);
   await db.execute("DELETE FROM subject_allowed_days WHERE subject_id = ?", [id]);
@@ -212,7 +261,13 @@ async function _saveSubjectRelations(db: Database, id: number, data: SubjectForm
   for (const gc of data.grade_configs) {
     await db.execute(
       "INSERT INTO subject_grade_configs (subject_id, grade_level, hours_per_week, category_override, prefer_double_periods) VALUES (?,?,?,?,?)",
-      [id, gc.grade_level, gc.hours_per_week, gc.category_override ?? null, gc.prefer_double_periods ? 1 : 0],
+      [
+        id,
+        gc.grade_level,
+        gc.hours_per_week,
+        gc.category_override ?? null,
+        gc.prefer_double_periods ? 1 : 0,
+      ],
     );
   }
   for (const day of data.allowed_days) {
@@ -343,7 +398,7 @@ export async function getTeachers(): Promise<Teacher[]> {
     additional_duty_name: r.additional_duty_name,
     additional_duty_hours: r.additional_duty_hours ?? 0,
     has_free_slots: r.has_free_slots === 1,
-    free_slots: (JSON.parse(r.free_slots ?? "[]") as number[]),
+    free_slots: JSON.parse(r.free_slots ?? "[]") as number[],
     is_trainee: r.is_trainee === 1,
     training_subjects: trainingSubjectRows
       .filter((l) => l.teacher_id === r.id)
@@ -424,10 +479,10 @@ export async function deleteTeacher(id: number): Promise<void> {
 
 async function _saveTeacherSubjects(db: Database, id: number, data: TeacherFormData) {
   for (const entry of data.allowed_subjects) {
-    await db.execute(
-      "INSERT INTO teacher_allowed_subjects (teacher_id, subject_id) VALUES (?,?)",
-      [id, entry.subject_id],
-    );
+    await db.execute("INSERT INTO teacher_allowed_subjects (teacher_id, subject_id) VALUES (?,?)", [
+      id,
+      entry.subject_id,
+    ]);
     for (const classId of entry.class_ids) {
       await db.execute(
         "INSERT INTO teacher_allowed_subject_classes (teacher_id, subject_id, class_id) VALUES (?,?,?)",
@@ -528,10 +583,12 @@ export async function createClass(data: ClassFormData): Promise<number> {
 
 export async function updateClass(id: number, data: ClassFormData): Promise<void> {
   const db = await getDb();
-  await db.execute(
-    `UPDATE classes SET name=?, grade_level=?, allow_free_periods=? WHERE id=?`,
-    [data.name, data.grade_level, data.allow_free_periods ? 1 : 0, id],
-  );
+  await db.execute(`UPDATE classes SET name=?, grade_level=?, allow_free_periods=? WHERE id=?`, [
+    data.name,
+    data.grade_level,
+    data.allow_free_periods ? 1 : 0,
+    id,
+  ]);
 }
 
 export async function deleteClass(id: number): Promise<void> {
@@ -541,7 +598,13 @@ export async function deleteClass(id: number): Promise<void> {
 
 // ─── Timetables ───────────────────────────────────────────────────────────────
 
-type TimetableRow = { id: number; name: string; generated_at: string; school_year: string; warnings: string };
+type TimetableRow = {
+  id: number;
+  name: string;
+  generated_at: string;
+  school_year: string;
+  warnings: string;
+};
 type EntryRow = {
   id: number;
   timetable_id: number;
@@ -655,7 +718,11 @@ export async function saveTimetable(
     if (entry.second_teacher_id) {
       await db.execute(
         "INSERT INTO timetable_double_staff (entry_id, teacher_id, kind) VALUES (?,?,?)",
-        [entryResult.lastInsertId as number, entry.second_teacher_id, entry.second_teacher_kind ?? "normal"],
+        [
+          entryResult.lastInsertId as number,
+          entry.second_teacher_id,
+          entry.second_teacher_kind ?? "normal",
+        ],
       );
     }
   }
@@ -694,8 +761,12 @@ export async function swapTimetableEntries(idA: number, idB: number): Promise<vo
     "SELECT entry_id, teacher_id, kind FROM timetable_double_staff WHERE entry_id IN (?, ?)",
     [idA, idB],
   );
-  const dsA = dsRows.filter((r) => r.entry_id === idA).map((r) => ({ teacher_id: r.teacher_id, kind: r.kind ?? "normal" }));
-  const dsB = dsRows.filter((r) => r.entry_id === idB).map((r) => ({ teacher_id: r.teacher_id, kind: r.kind ?? "normal" }));
+  const dsA = dsRows
+    .filter((r) => r.entry_id === idA)
+    .map((r) => ({ teacher_id: r.teacher_id, kind: r.kind ?? "normal" }));
+  const dsB = dsRows
+    .filter((r) => r.entry_id === idB)
+    .map((r) => ({ teacher_id: r.teacher_id, kind: r.kind ?? "normal" }));
 
   // Swap day/slot
   await db.execute("UPDATE timetable_entries SET day=?, slot=? WHERE id=?", [b.day, b.slot, idA]);
@@ -706,11 +777,23 @@ export async function swapTimetableEntries(idA: number, idB: number): Promise<vo
   // Entry B moves to A's old slot → B gets A's double-staffing teachers
   await db.execute("DELETE FROM timetable_double_staff WHERE entry_id IN (?, ?)", [idA, idB]);
   for (const ds of dsB) {
-    await db.execute("INSERT INTO timetable_double_staff (entry_id, teacher_id, kind) VALUES (?, ?, ?)", [idA, ds.teacher_id, ds.kind]);
+    await db.execute(
+      "INSERT INTO timetable_double_staff (entry_id, teacher_id, kind) VALUES (?, ?, ?)",
+      [idA, ds.teacher_id, ds.kind],
+    );
   }
   for (const ds of dsA) {
-    await db.execute("INSERT INTO timetable_double_staff (entry_id, teacher_id, kind) VALUES (?, ?, ?)", [idB, ds.teacher_id, ds.kind]);
+    await db.execute(
+      "INSERT INTO timetable_double_staff (entry_id, teacher_id, kind) VALUES (?, ?, ?)",
+      [idB, ds.teacher_id, ds.kind],
+    );
   }
-  await db.execute("UPDATE timetable_entries SET is_double_staffed=? WHERE id=?", [dsB.length > 0 ? 1 : 0, idA]);
-  await db.execute("UPDATE timetable_entries SET is_double_staffed=? WHERE id=?", [dsA.length > 0 ? 1 : 0, idB]);
+  await db.execute("UPDATE timetable_entries SET is_double_staffed=? WHERE id=?", [
+    dsB.length > 0 ? 1 : 0,
+    idA,
+  ]);
+  await db.execute("UPDATE timetable_entries SET is_double_staffed=? WHERE id=?", [
+    dsA.length > 0 ? 1 : 0,
+    idB,
+  ]);
 }
