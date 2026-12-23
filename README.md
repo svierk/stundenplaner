@@ -46,7 +46,8 @@ Alle Daten werden **lokal auf Ihrem Gerät** in einer SQLite-Datenbank gespeiche
 | Routing | React Router v7 |
 | Datenbank | SQLite via `tauri-plugin-sql` |
 | Excel-Export | Eigener XLSX-Writer auf Basis von fflate |
-| PDF-Export | jsPDF mit eingebetteter Schrift [Roboto](https://github.com/googlefonts/roboto-3-classic) (SIL Open Font License) |
+| PDF-Export | jsPDF |
+| Schrift | [Roboto](https://github.com/googlefonts/roboto-3-classic) (SIL Open Font License), in der App und im PDF |
 | Tests | Vitest + Testing Library |
 | Linting | ESLint v9 Flat Config |
 
