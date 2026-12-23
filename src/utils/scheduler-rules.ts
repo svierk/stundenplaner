@@ -27,7 +27,11 @@ export function canTeachSubject(teacher: Teacher, subjectId: number): boolean {
 // 1 = specifically designated (allowed + class restriction matches this class)
 // 2 = generally allowed (no class restriction)
 // 3 = fallback (not forbidden; includes allowed-for-other-class)
-export function teacherSubjectPriority(teacher: Teacher, subjectId: number, classId: number): number {
+export function teacherSubjectPriority(
+  teacher: Teacher,
+  subjectId: number,
+  classId: number,
+): number {
   if (teacher.forbidden_subject_ids.includes(subjectId)) return 4;
   const entry = teacher.allowed_subjects.find((a) => a.subject_id === subjectId);
   if (!entry) return 3;
@@ -48,15 +52,14 @@ export function isTeacherAvailableAtSlot(teacher: Teacher, slot: number): boolea
 }
 
 export function getSubjectAllowedDays(subject: Subject): Weekday[] {
-  return subject.allowed_days.length > 0
-    ? subject.allowed_days
-    : ([1, 2, 3, 4, 5] as Weekday[]);
+  return subject.allowed_days.length > 0 ? subject.allowed_days : ([1, 2, 3, 4, 5] as Weekday[]);
 }
 
 export function getSubjectAllowedSlots(subject: Subject, maxSlot: number): number[] {
-  const slots = subject.allowed_slots.length > 0
-    ? subject.allowed_slots
-    : Array.from({ length: maxSlot }, (_, i) => i + 1);
+  const slots =
+    subject.allowed_slots.length > 0
+      ? subject.allowed_slots
+      : Array.from({ length: maxSlot }, (_, i) => i + 1);
   return slots.filter((s) => s <= maxSlot);
 }
 
@@ -78,7 +81,9 @@ export function needsBoundary(subject: Subject, gradeLevel: GradeLevel): boolean
 }
 
 export function arePartners(a: Subject, b: Subject): boolean {
-  return a.parallel_partner_subject_ids.includes(b.id) || b.parallel_partner_subject_ids.includes(a.id);
+  return (
+    a.parallel_partner_subject_ids.includes(b.id) || b.parallel_partner_subject_ids.includes(a.id)
+  );
 }
 
 export function prefersDoublePeriods(subject: Subject, gradeLevel: GradeLevel): boolean {
@@ -104,8 +109,14 @@ export function getSplitGroups(cls: SchoolClass, subjects: Subject[]): Map<numbe
   for (const subject of regular) {
     const hours = weeklyHours(subject, cls);
     if (hours === 0) continue;
-    const others = regular.filter((s) => s !== subject && arePartners(s, subject) && weeklyHours(s, cls) >= hours);
-    if (others.length > 0) groups.set(subject.id, others.map((s) => s.id));
+    const others = regular.filter(
+      (s) => s !== subject && arePartners(s, subject) && weeklyHours(s, cls) >= hours,
+    );
+    if (others.length > 0)
+      groups.set(
+        subject.id,
+        others.map((s) => s.id),
+      );
   }
   return groups;
 }
@@ -115,7 +126,10 @@ export function getSplitGroups(cls: SchoolClass, subjects: Subject[]): Map<numbe
  * subjects of each slot. Lessons of split subjects only count as far as each child has
  * one of them, no matter whether they take place at the same time.
  */
-export function countLessonsPerChild(slots: number[][], splitGroups: Map<number, number[]>): number {
+export function countLessonsPerChild(
+  slots: number[][],
+  splitGroups: Map<number, number[]>,
+): number {
   let lessons = 0;
   const attended = new Map<number, number>();
   for (const slot of slots) {

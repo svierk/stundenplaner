@@ -22,10 +22,34 @@ export function DashboardPage() {
   }, [fetchSubjects, fetchTeachers, fetchClasses, fetchTimetables]);
 
   const stats = [
-    { label: "Fächer", count: subjects.length, icon: BookOpen, to: "/subjects", color: "text-blue-500" },
-    { label: "Lehrkräfte", count: teachers.length, icon: Users, to: "/teachers", color: "text-green-500" },
-    { label: "Klassen", count: classes.length, icon: GraduationCap, to: "/classes", color: "text-orange-500" },
-    { label: "Stundenpläne", count: timetables.length, icon: CalendarDays, to: "/timetable", color: "text-purple-500" },
+    {
+      label: "Fächer",
+      count: subjects.length,
+      icon: BookOpen,
+      to: "/subjects",
+      color: "text-blue-500",
+    },
+    {
+      label: "Lehrkräfte",
+      count: teachers.length,
+      icon: Users,
+      to: "/teachers",
+      color: "text-green-500",
+    },
+    {
+      label: "Klassen",
+      count: classes.length,
+      icon: GraduationCap,
+      to: "/classes",
+      color: "text-orange-500",
+    },
+    {
+      label: "Stundenpläne",
+      count: timetables.length,
+      icon: CalendarDays,
+      to: "/timetable",
+      color: "text-purple-500",
+    },
   ];
 
   return (

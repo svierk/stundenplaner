@@ -1,7 +1,15 @@
 import { describe, it, expect } from "vitest";
 import { generateTimetable } from "./scheduler";
 import { countLessonsPerChild, getSplitGroups } from "./scheduler-rules";
-import type { Weekday, Teacher, SchoolClass, Subject, GradeLevelConfig, AllowedSubjectEntry, TrainingSubjectConfig } from "@/types";
+import type {
+  Weekday,
+  Teacher,
+  SchoolClass,
+  Subject,
+  GradeLevelConfig,
+  AllowedSubjectEntry,
+  TrainingSubjectConfig,
+} from "@/types";
 
 const defaultGradeLevelConfigs: GradeLevelConfig[] = [
   { grade_level: 1, min_hours_per_day: 4, max_hours_per_day: 6 },
@@ -40,7 +48,10 @@ const makeTeacher = (id: number, allowedSubjectIds: number[]): Teacher => ({
   free_days: [],
   own_class_id: null,
   created_at: "",
-  allowed_subjects: allowedSubjectIds.map((sid): AllowedSubjectEntry => ({ subject_id: sid, class_ids: [] })),
+  allowed_subjects: allowedSubjectIds.map((sid): AllowedSubjectEntry => ({
+    subject_id: sid,
+    class_ids: [],
+  })),
   forbidden_subject_ids: [],
   additional_duty_name: null,
   additional_duty_hours: 0,
@@ -125,7 +136,9 @@ describe("generateTimetable", () => {
     subjects[0].grade_configs[0].hours_per_week = 8;
     const teachers = [makeTeacher(1, [1])];
     const classes = [makeClass(1)];
-    const configs: GradeLevelConfig[] = [{ grade_level: 1, min_hours_per_day: 1, max_hours_per_day: 2 }];
+    const configs: GradeLevelConfig[] = [
+      { grade_level: 1, min_hours_per_day: 1, max_hours_per_day: 2 },
+    ];
 
     const result = generateTimetable(teachers, classes, subjects, configs);
     const byDay = new Map<number, number>();
@@ -238,7 +251,9 @@ describe("generateTimetable", () => {
 
     const result = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs);
 
-    const daysWithLessons = new Set(result.entries.filter((e) => e.class_id === 1).map((e) => e.day));
+    const daysWithLessons = new Set(
+      result.entries.filter((e) => e.class_id === 1).map((e) => e.day),
+    );
     expect(daysWithLessons.size).toBe(5);
     expect(result.warnings.some((w) => w.includes("1a") && w.includes("Minimum"))).toBe(false);
   });
@@ -319,7 +334,12 @@ describe("generateTimetable", () => {
 
     const classes = [makeClass(1, 1), makeClass(2, 1), makeClass(3, 2)];
 
-    const result = generateTimetable([t1, t2], classes, [religion, deutsch], defaultGradeLevelConfigs);
+    const result = generateTimetable(
+      [t1, t2],
+      classes,
+      [religion, deutsch],
+      defaultGradeLevelConfigs,
+    );
 
     // All three classes must have Religion scheduled
     for (const cls of classes) {
@@ -331,7 +351,9 @@ describe("generateTimetable", () => {
       expect(religionEntries[0].slot).toBe(1);
     }
     // All three must share the same teacher (coupled group)
-    const teacherIds = new Set(result.entries.filter((e) => e.subject_id === 1).map((e) => e.teacher_id));
+    const teacherIds = new Set(
+      result.entries.filter((e) => e.subject_id === 1).map((e) => e.teacher_id),
+    );
     expect(teacherIds.size).toBe(1);
   });
 
@@ -358,7 +380,12 @@ describe("generateTimetable", () => {
 
     const classes = [makeClass(1, 1), makeClass(2, 1)];
 
-    const result = generateTimetable([t1, t2], classes, [religion, deutsch], defaultGradeLevelConfigs);
+    const result = generateTimetable(
+      [t1, t2],
+      classes,
+      [religion, deutsch],
+      defaultGradeLevelConfigs,
+    );
 
     // Both classes must have Religion at Thursday slot 1 despite Deutsch filling slots 2+
     for (const cls of classes) {
@@ -368,7 +395,9 @@ describe("generateTimetable", () => {
       expect(rel[0].slot).toBe(1); // slot 1
     }
     // All Religion entries share the same teacher (coupled group)
-    const relTeachers = new Set(result.entries.filter((e) => e.subject_id === 1).map((e) => e.teacher_id));
+    const relTeachers = new Set(
+      result.entries.filter((e) => e.subject_id === 1).map((e) => e.teacher_id),
+    );
     expect(relTeachers.size).toBe(1);
   });
 
@@ -424,7 +453,8 @@ describe("generateTimetable", () => {
     const [[lmsDay, lmsSlot]] = [...lmsSlots].map((s) => s.split("-").map(Number));
     for (const cls of [cls1, cls2, cls3]) {
       const dEntry = result.entries.find(
-        (e) => e.class_id === cls.id && e.subject_id === 1 && e.day === lmsDay && e.slot === lmsSlot,
+        (e) =>
+          e.class_id === cls.id && e.subject_id === 1 && e.day === lmsDay && e.slot === lmsSlot,
       );
       expect(dEntry).toBeDefined();
       expect(dEntry!.teacher_id).not.toBe(tLms.id); // different from LMS teacher
@@ -498,10 +528,19 @@ describe("trainee teachers (LiV, Lehrkraft im Vorbereitungsdienst)", () => {
     ]);
     subjects[0].grade_configs[0].hours_per_week = 5; // Deutsch needs 5h, trainee covers 3
 
-    const result = generateTimetable([...teachers, trainee], classes, subjects, defaultGradeLevelConfigs);
+    const result = generateTimetable(
+      [...teachers, trainee],
+      classes,
+      subjects,
+      defaultGradeLevelConfigs,
+    );
 
-    const traineeDeutsch = result.entries.filter((e) => e.teacher_id === trainee.id && e.subject_id === 1);
-    const substituteDeutsch = result.entries.filter((e) => e.teacher_id === 3 && e.subject_id === 1);
+    const traineeDeutsch = result.entries.filter(
+      (e) => e.teacher_id === trainee.id && e.subject_id === 1,
+    );
+    const substituteDeutsch = result.entries.filter(
+      (e) => e.teacher_id === 3 && e.subject_id === 1,
+    );
     expect(traineeDeutsch.length).toBe(3);
     expect(substituteDeutsch.length).toBe(2);
   });
@@ -509,10 +548,17 @@ describe("trainee teachers (LiV, Lehrkraft im Vorbereitungsdienst)", () => {
   it("never uses a trainee as a regular teacher outside their training subjects", () => {
     const { subjects, teachers, classes, trainee } = traineeSetup();
 
-    const result = generateTimetable([...teachers, trainee], classes, subjects, defaultGradeLevelConfigs);
+    const result = generateTimetable(
+      [...teachers, trainee],
+      classes,
+      subjects,
+      defaultGradeLevelConfigs,
+    );
 
     // Sport (subject 3) is not a training subject → trainee must never teach it
-    const traineeSport = result.entries.filter((e) => e.teacher_id === trainee.id && e.subject_id === 3);
+    const traineeSport = result.entries.filter(
+      (e) => e.teacher_id === trainee.id && e.subject_id === 3,
+    );
     expect(traineeSport.length).toBe(0);
     // Trainees must never appear as generic double-staffing filler
     const traineeAsNormalSecond = result.entries.filter(
@@ -524,13 +570,20 @@ describe("trainee teachers (LiV, Lehrkraft im Vorbereitungsdienst)", () => {
   it("assigns one mentor-accompanied independent hour per training subject", () => {
     const { subjects, teachers, classes, trainee } = traineeSetup();
 
-    const result = generateTimetable([...teachers, trainee], classes, subjects, defaultGradeLevelConfigs);
+    const result = generateTimetable(
+      [...teachers, trainee],
+      classes,
+      subjects,
+      defaultGradeLevelConfigs,
+    );
 
     const mentorDeutsch = result.entries.filter(
-      (e) => e.teacher_id === trainee.id && e.subject_id === 1 && e.second_teacher_kind === "mentored",
+      (e) =>
+        e.teacher_id === trainee.id && e.subject_id === 1 && e.second_teacher_kind === "mentored",
     );
     const mentorMathe = result.entries.filter(
-      (e) => e.teacher_id === trainee.id && e.subject_id === 2 && e.second_teacher_kind === "mentored",
+      (e) =>
+        e.teacher_id === trainee.id && e.subject_id === 2 && e.second_teacher_kind === "mentored",
     );
     expect(mentorDeutsch.length).toBe(1);
     expect(mentorDeutsch[0].second_teacher_id).toBe(1);
@@ -546,7 +599,12 @@ describe("trainee teachers (LiV, Lehrkraft im Vorbereitungsdienst)", () => {
     // enough mentor lessons exist by lowering independent trainee hours)
     trainee.training_subjects[0].independent_hours = 1;
 
-    const result = generateTimetable([...teachers, trainee], classes, subjects, defaultGradeLevelConfigs);
+    const result = generateTimetable(
+      [...teachers, trainee],
+      classes,
+      subjects,
+      defaultGradeLevelConfigs,
+    );
 
     const guided = result.entries.filter(
       (e) => e.second_teacher_id === trainee.id && e.second_teacher_kind === "guided",
@@ -569,7 +627,12 @@ describe("trainee teachers (LiV, Lehrkraft im Vorbereitungsdienst)", () => {
       { guided_hours: 1, observation_hours: 1 },
     ]);
 
-    const result = generateTimetable([...teachers, trainee], classes, subjects, defaultGradeLevelConfigs);
+    const result = generateTimetable(
+      [...teachers, trainee],
+      classes,
+      subjects,
+      defaultGradeLevelConfigs,
+    );
 
     const primary = result.entries.filter((e) => e.teacher_id === trainee.id).length;
     const secondary = result.entries.filter((e) => e.second_teacher_id === trainee.id).length;
@@ -584,7 +647,11 @@ describe("trainee teachers (LiV, Lehrkraft im Vorbereitungsdienst)", () => {
     const result = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs);
     expect(result.entries.length).toBe(8); // 2 subjects × 4h
     expect(result.entries.every((e) => e.teacher_id === 1)).toBe(true);
-    expect(result.entries.every((e) => e.second_teacher_kind === undefined || e.second_teacher_kind === "normal")).toBe(true);
+    expect(
+      result.entries.every(
+        (e) => e.second_teacher_kind === undefined || e.second_teacher_kind === "normal",
+      ),
+    ).toBe(true);
   });
 
   it("supports a coupled subject as training subject (trainee teaches the whole group)", () => {
@@ -619,10 +686,17 @@ describe("trainee teachers (LiV, Lehrkraft im Vorbereitungsdienst)", () => {
       },
     ]);
 
-    const result = generateTimetable([...teachers, trainee], classes, subjects, defaultGradeLevelConfigs);
+    const result = generateTimetable(
+      [...teachers, trainee],
+      classes,
+      subjects,
+      defaultGradeLevelConfigs,
+    );
 
     // The trainee teaches exactly 2 group hours of LMS → 2 entries per class (4 total)
-    const traineeLms = result.entries.filter((e) => e.teacher_id === trainee.id && e.subject_id === 2);
+    const traineeLms = result.entries.filter(
+      (e) => e.teacher_id === trainee.id && e.subject_id === 2,
+    );
     expect(traineeLms.length).toBe(4);
     expect(traineeLms.filter((e) => e.class_id === 1).length).toBe(2);
     expect(traineeLms.filter((e) => e.class_id === 2).length).toBe(2);
@@ -632,7 +706,9 @@ describe("trainee teachers (LiV, Lehrkraft im Vorbereitungsdienst)", () => {
       expect(sameSlot.length).toBe(2);
     }
     // Remaining 2 group hours are taught by another (non-trainee) teacher
-    const otherLms = result.entries.filter((e) => e.teacher_id !== trainee.id && e.subject_id === 2);
+    const otherLms = result.entries.filter(
+      (e) => e.teacher_id !== trainee.id && e.subject_id === 2,
+    );
     expect(otherLms.filter((e) => e.class_id === 1).length).toBe(2);
     expect(otherLms.filter((e) => e.class_id === 2).length).toBe(2);
     expect(otherLms.every((e) => e.teacher_id === otherLms[0].teacher_id)).toBe(true);
@@ -668,15 +744,26 @@ describe("trainee teachers (LiV, Lehrkraft im Vorbereitungsdienst)", () => {
     ]);
     // Give the trainee's Deutsch hour to class 1 too: Deutsch 4h = 1h trainee + 3h regular
 
-    const result = generateTimetable([...teachers, trainee], classes, subjects, defaultGradeLevelConfigs);
+    const result = generateTimetable(
+      [...teachers, trainee],
+      classes,
+      subjects,
+      defaultGradeLevelConfigs,
+    );
 
     // LMS: exactly 2 hours taught by the trainee, 2 by regular teachers
-    const traineeLms = result.entries.filter((e) => e.teacher_id === trainee.id && e.subject_id === 2);
-    const otherLms = result.entries.filter((e) => e.teacher_id !== trainee.id && e.subject_id === 2);
+    const traineeLms = result.entries.filter(
+      (e) => e.teacher_id === trainee.id && e.subject_id === 2,
+    );
+    const otherLms = result.entries.filter(
+      (e) => e.teacher_id !== trainee.id && e.subject_id === 2,
+    );
     expect(traineeLms.length).toBe(2);
     expect(otherLms.length).toBe(2);
     // Deutsch: exactly 1 hour taught by the trainee
-    const traineeDeutsch = result.entries.filter((e) => e.teacher_id === trainee.id && e.subject_id === 1);
+    const traineeDeutsch = result.entries.filter(
+      (e) => e.teacher_id === trainee.id && e.subject_id === 1,
+    );
     expect(traineeDeutsch.length).toBe(1);
     // Parallel constraint: every LMS hour has Deutsch at the same day+slot with a different teacher
     const deutschEntries = result.entries.filter((e) => e.subject_id === 1);
@@ -742,7 +829,11 @@ describe("rule compliance after repair and backtracking", () => {
           const own = new Set(lessons.filter((e) => e.subject_id === subjectId).map((e) => e.slot));
           if ([...own].some((s) => own.has(s + 1) && own.has(s + 2))) found.triple++;
           if (subjectId === 3 && own.size > 1) found.repeat++;
-          if (subjectId === 6 && [...own].some((s) => s !== slots[0] && s !== slots[slots.length - 1])) found.boundary++;
+          if (
+            subjectId === 6 &&
+            [...own].some((s) => s !== slots[0] && s !== slots[slots.length - 1])
+          )
+            found.boundary++;
         }
       }
     }
@@ -752,7 +843,14 @@ describe("rule compliance after repair and backtracking", () => {
   it("never breaks parallel, repetition or double-period rules", () => {
     const { subjects, classes, teachers } = tightSetup();
     for (let run = 0; run < 100; run++) {
-      const { entries } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 1, 0);
+      const { entries } = generateTimetable(
+        teachers,
+        classes,
+        subjects,
+        defaultGradeLevelConfigs,
+        1,
+        0,
+      );
       const found = findViolations(entries);
       expect(found.parallel).toBe(0);
       expect(found.triple).toBe(0);
@@ -763,7 +861,14 @@ describe("rule compliance after repair and backtracking", () => {
   it("reports free periods and misplaced boundary lessons it could not avoid", () => {
     const { subjects, classes, teachers } = tightSetup();
     for (let run = 0; run < 100; run++) {
-      const { entries, warnings } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 1, 0);
+      const { entries, warnings } = generateTimetable(
+        teachers,
+        classes,
+        subjects,
+        defaultGradeLevelConfigs,
+        1,
+        0,
+      );
       const found = findViolations(entries);
       expect(warnings.filter((w) => w.includes("Freistunde")).length).toBe(found.gap);
       expect(warnings.filter((w) => w.includes("Randstunde")).length).toBe(found.boundary);
@@ -774,10 +879,19 @@ describe("rule compliance after repair and backtracking", () => {
     const { subjects, classes, teachers } = tightSetup();
     subjects[1].grade_configs[0].hours_per_week = 9;
     for (let run = 0; run < 20; run++) {
-      const { entries, warnings } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 40, 0);
+      const { entries, warnings } = generateTimetable(
+        teachers,
+        classes,
+        subjects,
+        defaultGradeLevelConfigs,
+        40,
+        0,
+      );
       for (const { id } of classes) {
         for (const day of [1, 2, 3, 4, 5]) {
-          const slots = new Set(entries.filter((e) => e.class_id === id && e.day === day).map((e) => e.slot));
+          const slots = new Set(
+            entries.filter((e) => e.class_id === id && e.day === day).map((e) => e.slot),
+          );
           expect(slots.size).toBeGreaterThanOrEqual(4);
         }
       }
@@ -803,11 +917,14 @@ describe("double staffing", () => {
     teachers[1].hours_per_week = 2;
     teachers[2].hours_per_week = spareHours;
     const classes = [makeClass(1), { ...makeClass(2), name: "1b" }];
-    return generateTimetable(teachers, classes, [deutsch, lms], defaultGradeLevelConfigs, 50).entries;
+    return generateTimetable(teachers, classes, [deutsch, lms], defaultGradeLevelConfigs, 50)
+      .entries;
   };
   const staffedSlots = (entries: ReturnType<typeof setup>, subjectId: number) =>
     new Set(
-      entries.filter((e) => e.subject_id === subjectId && e.is_double_staffed).map((e) => `${e.day}-${e.slot}`),
+      entries
+        .filter((e) => e.subject_id === subjectId && e.is_double_staffed)
+        .map((e) => `${e.day}-${e.slot}`),
     );
 
   it("prefers regular subjects over last-resort subjects", () => {
@@ -837,11 +954,17 @@ describe("double staffing", () => {
     teachers[0].hours_per_week = 3;
     teachers[1].hours_per_week = 9;
     for (let run = 0; run < 5; run++) {
-      const { entries, warnings } = generateTimetable(teachers, [makeClass(1)], [deutsch, sport], [
-        { grade_level: 1, min_hours_per_day: 2, max_hours_per_day: 6 },
-      ], 0);
+      const { entries, warnings } = generateTimetable(
+        teachers,
+        [makeClass(1)],
+        [deutsch, sport],
+        [{ grade_level: 1, min_hours_per_day: 2, max_hours_per_day: 6 }],
+        0,
+      );
       expect(warnings).toEqual([]);
-      const second = entries.filter((e) => e.second_teacher_id === 1).map((e) => `${e.day}-${e.slot}`);
+      const second = entries
+        .filter((e) => e.second_teacher_id === 1)
+        .map((e) => `${e.day}-${e.slot}`);
       expect(second).toEqual(["1-2"]);
     }
   });
@@ -850,7 +973,9 @@ describe("double staffing", () => {
 describe("lessons per child", () => {
   // Every child has one of Religion (1), Philosophie (2) and Kath. Religion (3)
   const religions = () => {
-    const subjects = ["Religion", "Philosophie", "Kath. Religion", "Mathe"].map((name, i) => makeSubject(i + 1, name));
+    const subjects = ["Religion", "Philosophie", "Kath. Religion", "Mathe"].map((name, i) =>
+      makeSubject(i + 1, name),
+    );
     subjects.slice(0, 3).forEach((s) => {
       s.grade_configs[0].hours_per_week = 1;
       s.parallel_partner_subject_ids = [1, 2, 3].filter((id) => id !== s.id);
@@ -884,30 +1009,48 @@ describe("lessons per child", () => {
     expect(getSplitGroups(makeClass(1), clubs).size).toBe(0);
   });
 
-  it("keeps the day minimum for all children if Kath. Religion takes place separately", { timeout: 30000 }, () => {
-    const subjects = religions();
-    const [religion, philosophie, catholic, mathe] = subjects;
-    for (const s of [religion, philosophie]) s.must_be_boundary = true;
-    catholic.allowed_days = [4];
-    catholic.allowed_slots = [1];
-    catholic.coupled_class_ids = [1];
-    mathe.grade_configs[0].hours_per_week = 10;
-    const deutsch = makeSubject(5, "Deutsch");
-    deutsch.grade_configs[0].hours_per_week = 10;
-    // Religion is not possible while Kath. Religion takes place
-    religion.allowed_slots = [2, 3, 4, 5];
-    const teachers = [makeTeacher(1, [1]), makeTeacher(2, [2]), makeTeacher(3, [3]), makeTeacher(4, [4]), makeTeacher(5, [5])];
-    for (let run = 0; run < 3; run++) {
-      const { entries, warnings } = generateTimetable(
-        teachers, [makeClass(1)], [...subjects, deutsch], defaultGradeLevelConfigs, 0, 2,
-      );
-      expect(warnings).toEqual([]);
-      for (const day of [1, 2, 3, 4, 5]) {
-        const count = (ids: number[]) => entries.filter((e) => e.day === day && ids.includes(e.subject_id)).length;
-        expect(count([4, 5]) + Math.min(count([1]), count([2]), count([3]))).toBeGreaterThanOrEqual(4);
+  it(
+    "keeps the day minimum for all children if Kath. Religion takes place separately",
+    { timeout: 30000 },
+    () => {
+      const subjects = religions();
+      const [religion, philosophie, catholic, mathe] = subjects;
+      for (const s of [religion, philosophie]) s.must_be_boundary = true;
+      catholic.allowed_days = [4];
+      catholic.allowed_slots = [1];
+      catholic.coupled_class_ids = [1];
+      mathe.grade_configs[0].hours_per_week = 10;
+      const deutsch = makeSubject(5, "Deutsch");
+      deutsch.grade_configs[0].hours_per_week = 10;
+      // Religion is not possible while Kath. Religion takes place
+      religion.allowed_slots = [2, 3, 4, 5];
+      const teachers = [
+        makeTeacher(1, [1]),
+        makeTeacher(2, [2]),
+        makeTeacher(3, [3]),
+        makeTeacher(4, [4]),
+        makeTeacher(5, [5]),
+      ];
+      for (let run = 0; run < 3; run++) {
+        const { entries, warnings } = generateTimetable(
+          teachers,
+          [makeClass(1)],
+          [...subjects, deutsch],
+          defaultGradeLevelConfigs,
+          0,
+          2,
+        );
+        expect(warnings).toEqual([]);
+        for (const day of [1, 2, 3, 4, 5]) {
+          const count = (ids: number[]) =>
+            entries.filter((e) => e.day === day && ids.includes(e.subject_id)).length;
+          expect(
+            count([4, 5]) + Math.min(count([1]), count([2]), count([3])),
+          ).toBeGreaterThanOrEqual(4);
+        }
       }
-    }
-  });
+    },
+  );
 
   it("reports days that are too short for some of the children", () => {
     const subjects = religions();
@@ -918,8 +1061,21 @@ describe("lessons per child", () => {
     subjects[3].allowed_days = [1, 2, 3, 4];
     const deutsch = makeSubject(5, "Deutsch");
     deutsch.grade_configs[0].hours_per_week = 11;
-    const teachers = [makeTeacher(1, [1]), makeTeacher(2, [2]), makeTeacher(3, [3]), makeTeacher(4, [4]), makeTeacher(5, [5])];
-    const { warnings } = generateTimetable(teachers, [makeClass(1)], [...subjects, deutsch], defaultGradeLevelConfigs, 0, 2);
+    const teachers = [
+      makeTeacher(1, [1]),
+      makeTeacher(2, [2]),
+      makeTeacher(3, [3]),
+      makeTeacher(4, [4]),
+      makeTeacher(5, [5]),
+    ];
+    const { warnings } = generateTimetable(
+      teachers,
+      [makeClass(1)],
+      [...subjects, deutsch],
+      defaultGradeLevelConfigs,
+      0,
+      2,
+    );
     expect(warnings.some((w) => w.includes("Minimum für Klassenstufe"))).toBe(true);
   });
 });
@@ -947,7 +1103,12 @@ describe("local search", () => {
     deutsch.parallel_partner_subject_ids = [6];
     const classes = [1, 2, 3, 4].map((id) => ({ ...makeClass(id), name: `1${"abcd"[id - 1]}` }));
 
-    const teacher = (id: number, allowed: number[], hoursPerWeek: number, freeDays: Weekday[] = []): Teacher => ({
+    const teacher = (
+      id: number,
+      allowed: number[],
+      hoursPerWeek: number,
+      freeDays: Weekday[] = [],
+    ): Teacher => ({
       ...makeTeacher(id, allowed),
       forbidden_subject_ids: subjects.map((s) => s.id).filter((s) => !allowed.includes(s)),
       hours_per_week: hoursPerWeek,
@@ -963,42 +1124,63 @@ describe("local search", () => {
       teacher(6, [5, 6], 10, [3]),
       teacher(7, [7], 10),
     ];
-    const trainee = makeTrainee(10, [
-      {
-        subject_id: 1,
-        mentor_teacher_id: 1,
-        substitute_teacher_id: 1,
-        independent_hours: 4,
-        observation_hours: 1,
-        guided_hours: 1,
-        independent_class_ids: [3],
-      },
-    ], 6);
+    const trainee = makeTrainee(
+      10,
+      [
+        {
+          subject_id: 1,
+          mentor_teacher_id: 1,
+          substitute_teacher_id: 1,
+          independent_hours: 4,
+          observation_hours: 1,
+          guided_hours: 1,
+          independent_class_ids: [3],
+        },
+      ],
+      6,
+    );
     return { teachers: [...teachers, trainee], classes, subjects };
   };
 
   it("fulfils a tight configuration without warnings", { timeout: 30000 }, () => {
     const { teachers, classes, subjects } = setup();
-    const { entries, warnings } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 0, 2);
+    const { entries, warnings } = generateTimetable(
+      teachers,
+      classes,
+      subjects,
+      defaultGradeLevelConfigs,
+      0,
+      2,
+    );
     expect(warnings).toEqual([]);
 
     const at = (e: { day: number; slot: number }) => `${e.day}-${e.slot}`;
     const slotsOf = (classId: number, subjectId: number) =>
-      entries.filter((e) => e.class_id === classId && e.subject_id === subjectId).map(at).sort();
+      entries
+        .filter((e) => e.class_id === classId && e.subject_id === subjectId)
+        .map(at)
+        .sort();
     for (const cls of classes) {
       expect(slotsOf(cls.id, 4)).toEqual(slotsOf(cls.id, 5));
       for (const subject of subjects) {
-        const expected = subject.excluded_class_ids.includes(cls.id) ? 0 : subject.grade_configs[0].hours_per_week;
+        const expected = subject.excluded_class_ids.includes(cls.id)
+          ? 0
+          : subject.grade_configs[0].hours_per_week;
         expect(slotsOf(cls.id, subject.id).length).toBe(expected);
       }
     }
     expect(slotsOf(1, 6)).toEqual(slotsOf(2, 6));
-    for (const classId of [1, 2]) expect(slotsOf(classId, 1)).toEqual(expect.arrayContaining(slotsOf(classId, 6)));
+    for (const classId of [1, 2])
+      expect(slotsOf(classId, 1)).toEqual(expect.arrayContaining(slotsOf(classId, 6)));
 
     // Nobody is in two places at once, works on a free day or exceeds their hours
     for (const teacher of teachers) {
-      const own = entries.filter((e) => e.teacher_id === teacher.id || e.second_teacher_id === teacher.id);
-      const lessons = new Set(own.map((e) => `${at(e)}-${e.subject_id === 6 ? "group" : e.class_id}`));
+      const own = entries.filter(
+        (e) => e.teacher_id === teacher.id || e.second_teacher_id === teacher.id,
+      );
+      const lessons = new Set(
+        own.map((e) => `${at(e)}-${e.subject_id === 6 ? "group" : e.class_id}`),
+      );
       expect(new Set(own.map(at)).size).toBe(lessons.size);
       expect(lessons.size).toBeLessThanOrEqual(teacher.hours_per_week);
       expect(own.some((e) => teacher.free_days.includes(e.day))).toBe(false);
@@ -1010,7 +1192,14 @@ describe("local search", () => {
   it("reports hours that nobody can teach and still places the rest", { timeout: 30000 }, () => {
     const { teachers, classes, subjects } = setup();
     teachers[4].hours_per_week = 7; // one hour of Religion too few
-    const { entries, warnings } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 0, 1);
+    const { entries, warnings } = generateTimetable(
+      teachers,
+      classes,
+      subjects,
+      defaultGradeLevelConfigs,
+      0,
+      1,
+    );
     expect(entries.filter((e) => e.subject_id === 4).length).toBeLessThan(8);
     expect(warnings.some((w) => w.includes('"Religion"'))).toBe(true);
     expect(entries.filter((e) => e.subject_id === 2).length).toBe(24);
@@ -1018,18 +1207,32 @@ describe("local search", () => {
 
   // Two classes with enough room for the strong preferences
   const relaxedSetup = () => {
-    const subjects = ["Deutsch", "Mathe", "Sport", "Kunst"].map((name, i) => makeSubject(i + 1, name));
+    const subjects = ["Deutsch", "Mathe", "Sport", "Kunst"].map((name, i) =>
+      makeSubject(i + 1, name),
+    );
     [7, 7, 5, 2].forEach((hours, i) => (subjects[i].grade_configs[0].hours_per_week = hours));
     subjects[2].no_repeat_per_day = true;
     const classes = [1, 2].map((id) => ({ ...makeClass(id), name: `1${"ab"[id - 1]}` }));
-    const teachers = [makeTeacher(1, [1]), makeTeacher(2, [2]), makeTeacher(3, [3, 4]), makeTeacher(4, [1, 2])];
+    const teachers = [
+      makeTeacher(1, [1]),
+      makeTeacher(2, [2]),
+      makeTeacher(3, [3, 4]),
+      makeTeacher(4, [1, 2]),
+    ];
     [14, 14, 14, 6].forEach((hours, i) => (teachers[i].hours_per_week = hours));
     return { subjects, classes, teachers };
   };
 
   it("places two lessons of a subject on one day in a row", { timeout: 30000 }, () => {
     const { teachers, classes, subjects } = relaxedSetup();
-    const { entries, warnings } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 0, 1);
+    const { entries, warnings } = generateTimetable(
+      teachers,
+      classes,
+      subjects,
+      defaultGradeLevelConfigs,
+      0,
+      1,
+    );
     expect(warnings).toEqual([]);
     for (const cls of classes) {
       for (const subject of subjects) {
@@ -1048,9 +1251,18 @@ describe("local search", () => {
     const { teachers, classes, subjects } = relaxedSetup();
     // Sport on every day must not start before the second slot
     subjects[2].allowed_slots = [2, 3];
-    const { entries } = generateTimetable(teachers, classes, subjects, defaultGradeLevelConfigs, 0, 1);
+    const { entries } = generateTimetable(
+      teachers,
+      classes,
+      subjects,
+      defaultGradeLevelConfigs,
+      0,
+      1,
+    );
     for (const cls of classes) {
-      const early = new Set(entries.filter((e) => e.class_id === cls.id && e.slot === 1).map((e) => e.day));
+      const early = new Set(
+        entries.filter((e) => e.class_id === cls.id && e.slot === 1).map((e) => e.day),
+      );
       expect(early.size).toBeGreaterThanOrEqual(3);
     }
   });
@@ -1060,8 +1272,18 @@ describe("local search", () => {
     const subjects = ["Deutsch", "Mathe", "Kunst"].map((name, i) => makeSubject(i + 1, name));
     [9, 9, 2].forEach((hours, i) => (subjects[i].grade_configs[0].hours_per_week = hours));
     subjects[2].grade_configs[0].prefer_double_periods = true;
-    const teachers = [1, 2, 3].map((id) => ({ ...makeTeacher(id, [id]), hours_per_week: [9, 9, 2][id - 1] }));
-    const { entries } = generateTimetable(teachers, [makeClass(1)], subjects, defaultGradeLevelConfigs, 0, 1);
+    const teachers = [1, 2, 3].map((id) => ({
+      ...makeTeacher(id, [id]),
+      hours_per_week: [9, 9, 2][id - 1],
+    }));
+    const { entries } = generateTimetable(
+      teachers,
+      [makeClass(1)],
+      subjects,
+      defaultGradeLevelConfigs,
+      0,
+      1,
+    );
     const [first, second] = entries.filter((e) => e.subject_id === 3);
     expect(second.day).toBe(first.day);
     expect(Math.abs(second.slot - first.slot)).toBe(1);

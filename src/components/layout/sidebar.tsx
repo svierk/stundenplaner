@@ -1,12 +1,5 @@
 import { NavLink } from "react-router-dom";
-import {
-  BookOpen,
-  Users,
-  GraduationCap,
-  CalendarDays,
-  Settings,
-  LayoutGrid,
-} from "lucide-react";
+import { BookOpen, Users, GraduationCap, CalendarDays, Settings, LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [

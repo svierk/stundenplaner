@@ -15,18 +15,25 @@ export function SettingsPage() {
   const { configs, fetch: fetchConfigs, upsert } = useGradeLevelStore();
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [localConfigs, setLocalConfigs] = useState<GradeLevelConfig[]>([]);
+  const [localConfigs, setLocalConfigs] = useState<GradeLevelConfig[]>(configs);
+  const [loadedConfigs, setLoadedConfigs] = useState(configs);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     fetchConfigs();
   }, [fetchConfigs]);
 
-  useEffect(() => {
+  // Take over the stored values once they are loaded or saved
+  if (configs !== loadedConfigs) {
+    setLoadedConfigs(configs);
     if (configs.length > 0) setLocalConfigs(configs);
-  }, [configs]);
+  }
 
-  const updateLocal = (grade: number, field: "min_hours_per_day" | "max_hours_per_day", value: number) => {
+  const updateLocal = (
+    grade: number,
+    field: "min_hours_per_day" | "max_hours_per_day",
+    value: number,
+  ) => {
     setLocalConfigs((prev) =>
       prev.map((c) => (c.grade_level === grade ? { ...c, [field]: value } : c)),
     );
@@ -101,8 +108,8 @@ export function SettingsPage() {
             Unterrichtsstunden pro Klassenstufe
           </CardTitle>
           <CardDescription>
-            Legt fest, wie viele Unterrichtsstunden pro Tag je Klassenstufe mindestens und
-            höchstens eingeplant werden dürfen.
+            Legt fest, wie viele Unterrichtsstunden pro Tag je Klassenstufe mindestens und höchstens
+            eingeplant werden dürfen.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -127,7 +134,9 @@ export function SettingsPage() {
                           min={1}
                           max={10}
                           value={cfg?.min_hours_per_day ?? ""}
-                          onChange={(e) => updateLocal(grade, "min_hours_per_day", Number(e.target.value))}
+                          onChange={(e) =>
+                            updateLocal(grade, "min_hours_per_day", Number(e.target.value))
+                          }
                           className="w-20"
                           disabled={!cfg}
                         />
@@ -138,7 +147,9 @@ export function SettingsPage() {
                           min={1}
                           max={10}
                           value={cfg?.max_hours_per_day ?? ""}
-                          onChange={(e) => updateLocal(grade, "max_hours_per_day", Number(e.target.value))}
+                          onChange={(e) =>
+                            updateLocal(grade, "max_hours_per_day", Number(e.target.value))
+                          }
                           className="w-20"
                           disabled={!cfg}
                         />
@@ -162,8 +173,7 @@ export function SettingsPage() {
             Datenbank
           </CardTitle>
           <CardDescription>
-            Die Datenbank wird lokal auf Ihrem Gerät gespeichert. Erstellen Sie regelmäßig
-            Backups.
+            Die Datenbank wird lokal auf Ihrem Gerät gespeichert. Erstellen Sie regelmäßig Backups.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

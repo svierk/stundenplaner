@@ -7,7 +7,12 @@ interface TimetableStore {
   activeTimetable: Timetable | null;
   loading: boolean;
   fetch: () => Promise<void>;
-  save: (name: string, schoolYear: string, entries: Omit<TimetableEntry, "id" | "timetable_id">[], warnings?: string[]) => Promise<number>;
+  save: (
+    name: string,
+    schoolYear: string,
+    entries: Omit<TimetableEntry, "id" | "timetable_id">[],
+    warnings?: string[],
+  ) => Promise<number>;
   rename: (id: number, name: string) => Promise<void>;
   remove: (id: number) => Promise<void>;
   removeMany: (ids: number[]) => Promise<void>;

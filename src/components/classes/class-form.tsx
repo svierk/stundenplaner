@@ -61,11 +61,7 @@ export function ClassForm({ open, onClose, onSubmit, initial }: ClassFormProps) 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label>Klassenbezeichnung</Label>
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="z.B. 3a"
-              />
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="z.B. 3a" />
             </div>
             <div className="space-y-1.5">
               <Label>Klassenstufe</Label>

@@ -98,14 +98,19 @@ function AllowedSubjectSelect({
                   <span className="text-sm">{s.name}</span>
                   {isSelected && (
                     <span className="text-xs text-muted-foreground ml-auto">
-                      {entry!.class_ids.length === 0 ? "Alle Klassen" : `${entry!.class_ids.length} Klasse(n)`}
+                      {entry!.class_ids.length === 0
+                        ? "Alle Klassen"
+                        : `${entry!.class_ids.length} Klasse(n)`}
                     </span>
                   )}
                 </label>
                 {isSelected && classes.length > 0 && (
                   <div className="ml-6 mt-0.5 mb-1 flex gap-3 flex-wrap">
                     {classes.map((c) => (
-                      <label key={c.id} className="flex items-center gap-1.5 cursor-pointer text-xs">
+                      <label
+                        key={c.id}
+                        className="flex items-center gap-1.5 cursor-pointer text-xs"
+                      >
                         <Checkbox
                           checked={entry!.class_ids.includes(c.id)}
                           onCheckedChange={() => toggleClass(s.id, c.id)}
@@ -304,7 +309,15 @@ function TrainingSubjectConfigEditor({
   );
 }
 
-export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classes, teachers }: TeacherFormProps) {
+export function TeacherForm({
+  open,
+  onClose,
+  onSubmit,
+  initial,
+  subjects,
+  classes,
+  teachers,
+}: TeacherFormProps) {
   const [firstName, setFirstName] = useState(initial?.first_name ?? "");
   const [lastName, setLastName] = useState(initial?.last_name ?? "");
   const [abbreviation, setAbbreviation] = useState(initial?.abbreviation ?? "");
@@ -321,12 +334,16 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
   );
   const [hasAdditionalDuty, setHasAdditionalDuty] = useState(!!initial?.additional_duty_name);
   const [additionalDutyName, setAdditionalDutyName] = useState(initial?.additional_duty_name ?? "");
-  const [additionalDutyHours, setAdditionalDutyHours] = useState(initial?.additional_duty_hours ?? 1);
+  const [additionalDutyHours, setAdditionalDutyHours] = useState(
+    initial?.additional_duty_hours ?? 1,
+  );
   const [hasFreeSlots, setHasFreeSlots] = useState(initial?.has_free_slots ?? false);
   const [freeSlots, setFreeSlots] = useState<number[]>(initial?.free_slots ?? []);
   const [isTrainee, setIsTrainee] = useState(initial?.is_trainee ?? false);
   const [trainingSubjects, setTrainingSubjects] = useState<TrainingSubjectConfig[]>(
-    initial?.training_subjects?.length === 2 ? initial.training_subjects : [emptyTrainingConfig(), emptyTrainingConfig()],
+    initial?.training_subjects?.length === 2
+      ? initial.training_subjects
+      : [emptyTrainingConfig(), emptyTrainingConfig()],
   );
   const [saving, setSaving] = useState(false);
 
@@ -340,13 +357,19 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
   const traineeAvailableHours = hoursPerWeek - (hasAdditionalDuty ? additionalDutyHours : 0);
   const traineeErrors: string[] = [];
   if (isTrainee) {
-    if (trainingSubjects.some((c) => !c.subject_id)) traineeErrors.push("Beide Ausbildungsfächer müssen gewählt sein.");
-    if (trainingSubjects[0].subject_id && trainingSubjects[0].subject_id === trainingSubjects[1].subject_id)
+    if (trainingSubjects.some((c) => !c.subject_id))
+      traineeErrors.push("Beide Ausbildungsfächer müssen gewählt sein.");
+    if (
+      trainingSubjects[0].subject_id &&
+      trainingSubjects[0].subject_id === trainingSubjects[1].subject_id
+    )
       traineeErrors.push("Die beiden Ausbildungsfächer müssen verschieden sein.");
     if (trainingSubjects.some((c) => c.mentor_teacher_id === null))
       traineeErrors.push("Für beide Fächer muss eine Ausbildungslehrkraft gewählt sein.");
     if (trainingSubjects.some((c) => c.independent_hours < 1))
-      traineeErrors.push("Je Fach ist mindestens 1 Stunde eigenverantwortlicher Unterricht erforderlich.");
+      traineeErrors.push(
+        "Je Fach ist mindestens 1 Stunde eigenverantwortlicher Unterricht erforderlich.",
+      );
     if (trainingSubjects.some((c) => c.subject_id && c.independent_class_ids.length === 0))
       traineeErrors.push("Je Fach muss mindestens eine EU-Klasse gewählt sein.");
     if (traineeBudgetSum > traineeAvailableHours)
@@ -357,7 +380,7 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
 
   const toggleFreeDay = (day: Weekday) => {
     setFreeDays((prev) =>
-      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort() as Weekday[],
+      prev.includes(day) ? prev.filter((d) => d !== day) : ([...prev, day].sort() as Weekday[]),
     );
   };
 
@@ -398,7 +421,10 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
   };
 
   const isValid =
-    firstName.trim() && lastName.trim() && abbreviation.trim() && (!isTrainee || traineeErrors.length === 0);
+    firstName.trim() &&
+    lastName.trim() &&
+    abbreviation.trim() &&
+    (!isTrainee || traineeErrors.length === 0);
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -411,11 +437,19 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label>Vorname</Label>
-              <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Max" />
+              <Input
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                placeholder="Max"
+              />
             </div>
             <div className="space-y-1.5">
               <Label>Nachname</Label>
-              <Input value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Mustermann" />
+              <Input
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                placeholder="Mustermann"
+              />
             </div>
           </div>
 
@@ -442,7 +476,6 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
           </div>
 
           <div className="rounded-md border border-gray-200 divide-y divide-gray-200">
-
             {/* Kann Klassenleitung sein */}
             <div className="space-y-2 p-3">
               <div className="flex items-center gap-2">
@@ -563,7 +596,11 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
             {/* Trainee teacher (Lehrkraft im Vorbereitungsdienst) */}
             <div className="space-y-3 p-3">
               <div className="flex items-center gap-2">
-                <Checkbox id="isTrainee" checked={isTrainee} onCheckedChange={(v) => setIsTrainee(!!v)} />
+                <Checkbox
+                  id="isTrainee"
+                  checked={isTrainee}
+                  onCheckedChange={(v) => setIsTrainee(!!v)}
+                />
                 <Label htmlFor="isTrainee">Lehrkraft im Vorbereitungsdienst (LiV)</Label>
               </div>
               {isTrainee && (
@@ -592,7 +629,6 @@ export function TeacherForm({ open, onClose, onSubmit, initial, subjects, classe
                 </div>
               )}
             </div>
-
           </div>
 
           {!isTrainee && (

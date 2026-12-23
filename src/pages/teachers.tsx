@@ -48,7 +48,8 @@ export function TeachersPage() {
   };
 
   const handleDelete = async (teacher: Teacher) => {
-    if (!confirm(`Lehrkraft "${teacher.first_name} ${teacher.last_name}" wirklich löschen?`)) return;
+    if (!confirm(`Lehrkraft "${teacher.first_name} ${teacher.last_name}" wirklich löschen?`))
+      return;
     try {
       await remove(teacher.id);
       toast({ title: "Lehrkraft gelöscht" });
@@ -72,20 +73,33 @@ export function TeachersPage() {
 
   const handleSort = (key: string) => {
     if (key === sortKey) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    else { setSortKey(key); setSortDir("asc"); }
+    else {
+      setSortKey(key);
+      setSortDir("asc");
+    }
   };
 
   const sorted = [...teachers].sort((a, b) => {
     const dir = sortDir === "asc" ? 1 : -1;
     switch (sortKey) {
-      case "name":    return `${a.last_name} ${a.first_name}`.localeCompare(`${b.last_name} ${b.first_name}`) * dir;
-      case "abbr":    return a.abbreviation.localeCompare(b.abbreviation) * dir;
-      case "hours":   return (a.hours_per_week - b.hours_per_week) * dir;
-      case "core":    return (a.allowed_subjects.length - b.allowed_subjects.length) * dir;
-      case "freeDay": return ((a.has_free_day ? 1 : 0) - (b.has_free_day ? 1 : 0)) * dir;
-      case "class":   return (a.own_class_name ?? "").localeCompare(b.own_class_name ?? "") * dir;
-      case "duty":    return (a.additional_duty_name ?? "").localeCompare(b.additional_duty_name ?? "") * dir;
-      default:        return 0;
+      case "name":
+        return (
+          `${a.last_name} ${a.first_name}`.localeCompare(`${b.last_name} ${b.first_name}`) * dir
+        );
+      case "abbr":
+        return a.abbreviation.localeCompare(b.abbreviation) * dir;
+      case "hours":
+        return (a.hours_per_week - b.hours_per_week) * dir;
+      case "core":
+        return (a.allowed_subjects.length - b.allowed_subjects.length) * dir;
+      case "freeDay":
+        return ((a.has_free_day ? 1 : 0) - (b.has_free_day ? 1 : 0)) * dir;
+      case "class":
+        return (a.own_class_name ?? "").localeCompare(b.own_class_name ?? "") * dir;
+      case "duty":
+        return (a.additional_duty_name ?? "").localeCompare(b.additional_duty_name ?? "") * dir;
+      default:
+        return 0;
     }
   });
 
@@ -122,33 +136,77 @@ export function TeachersPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-200">
-                <SortHeader label="Name"          sortKey="name"    currentKey={sortKey} currentDir={sortDir} onSort={handleSort} />
-                <SortHeader label="Kürzel"        sortKey="abbr"    currentKey={sortKey} currentDir={sortDir} onSort={handleSort} />
-                <SortHeader label="Klasse"        sortKey="class"   currentKey={sortKey} currentDir={sortDir} onSort={handleSort} />
-                <SortHeader label="Std/Wo"        sortKey="hours"   currentKey={sortKey} currentDir={sortDir} onSort={handleSort} />
-                <SortHeader label="Zusatzaufgabe" sortKey="duty"    currentKey={sortKey} currentDir={sortDir} onSort={handleSort} />
-                <SortHeader label="Freier Tag"    sortKey="freeDay" currentKey={sortKey} currentDir={sortDir} onSort={handleSort} />
+                <SortHeader
+                  label="Name"
+                  sortKey="name"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortHeader
+                  label="Kürzel"
+                  sortKey="abbr"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortHeader
+                  label="Klasse"
+                  sortKey="class"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortHeader
+                  label="Std/Wo"
+                  sortKey="hours"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortHeader
+                  label="Zusatzaufgabe"
+                  sortKey="duty"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortHeader
+                  label="Freier Tag"
+                  sortKey="freeDay"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
                 <th className="p-3 w-24"></th>
               </tr>
             </thead>
             <tbody>
               {sorted.map((teacher) => (
-                <tr key={teacher.id} className="border-t hover:bg-blue-50/60 transition-colors cursor-default">
+                <tr
+                  key={teacher.id}
+                  className="border-t hover:bg-blue-50/60 transition-colors cursor-default"
+                >
                   <td className="p-3 font-medium">
                     {teacher.last_name}, {teacher.first_name}
                     {teacher.is_class_teacher && (
-                      <Badge variant="outline" className="ml-2 text-xs">KL</Badge>
+                      <Badge variant="outline" className="ml-2 text-xs">
+                        KL
+                      </Badge>
                     )}
                     {teacher.is_trainee && (
-                      <Badge variant="outline" className="ml-2 text-xs border-violet-300 text-violet-700">LiV</Badge>
+                      <Badge
+                        variant="outline"
+                        className="ml-2 text-xs border-violet-300 text-violet-700"
+                      >
+                        LiV
+                      </Badge>
                     )}
                   </td>
                   <td className="p-3">
                     <Badge variant="secondary">{teacher.abbreviation}</Badge>
                   </td>
-                  <td className="p-3 text-muted-foreground">
-                    {teacher.own_class_name ?? "–"}
-                  </td>
+                  <td className="p-3 text-muted-foreground">{teacher.own_class_name ?? "–"}</td>
                   <td className="p-3 text-muted-foreground">
                     {teacher.hours_per_week}h
                     {teacher.additional_duty_hours > 0 && (

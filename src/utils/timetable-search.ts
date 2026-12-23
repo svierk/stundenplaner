@@ -1,4 +1,12 @@
-import type { Teacher, SchoolClass, Subject, Weekday, GradeLevel, GradeLevelConfig, DoubleStaffKind } from "@/types";
+import type {
+  Teacher,
+  SchoolClass,
+  Subject,
+  Weekday,
+  GradeLevel,
+  GradeLevelConfig,
+  DoubleStaffKind,
+} from "@/types";
 import {
   arePartners,
   canTeachSubject,
@@ -147,13 +155,17 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
   // Subjects of which every child attends only one, by class
   const splitPartners = classes.map((c) => getSplitGroups(c, subjects));
   const splitGroups = splitPartners.map((partners) => {
-    const groups = [...partners].map(([id, others]) => [id, ...others].map((s) => subjectIndex.get(s)!));
-    const isCovered = (group: number[], i: number) => groups.some((g, j) => j < i && group.every((s) => g.includes(s)));
+    const groups = [...partners].map(([id, others]) =>
+      [id, ...others].map((s) => subjectIndex.get(s)!),
+    );
+    const isCovered = (group: number[], i: number) =>
+      groups.some((g, j) => j < i && group.every((s) => g.includes(s)));
     return groups.filter((g, i) => !isCovered(g, i));
   });
   const available = teachers.map((t) =>
-    Array.from({ length: positions }, (_, p) =>
-      isTeacherAvailableOnDay(t, toWeekday(p)) && isTeacherAvailableAtSlot(t, toSlot(p)),
+    Array.from(
+      { length: positions },
+      (_, p) => isTeacherAvailableOnDay(t, toWeekday(p)) && isTeacherAvailableAtSlot(t, toSlot(p)),
     ),
   );
 
@@ -180,7 +192,8 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
     for (const otherId of s.no_parallel_subject_ids) {
       const other = subjectIndex.get(otherId);
       if (other === undefined || other === i) continue;
-      if (!exclusions.some(([a, b]) => (a === i && b === other) || (a === other && b === i))) exclusions.push([i, other]);
+      if (!exclusions.some(([a, b]) => (a === i && b === other) || (a === other && b === i)))
+        exclusions.push([i, other]);
     }
   });
   const running = new Int16Array(subjects.length * positions);
@@ -193,7 +206,8 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
   }
   for (const pack of packages) {
     cost += UNPLACED * pack.classes.length;
-    for (const lesson of pack.lessons) if (lesson.fixedTeacher >= 0) addLoad(lesson.fixedTeacher, 1, 0);
+    for (const lesson of pack.lessons)
+      if (lesson.fixedTeacher >= 0) addLoad(lesson.fixedTeacher, 1, 0);
   }
   for (const companion of companions) {
     addLoad(companion.teacher, 1, 0);
@@ -205,7 +219,11 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
   const freedom = (pack: Package) => pack.allowed.filter(Boolean).length / pack.classes.length;
   for (const pack of shuffle(packages).sort((a, b) => freedom(a) - freedom(b))) {
     const free = shuffle(Array.from({ length: positions }, (_, p) => p))
-      .filter((p) => pack.allowed[p] && pack.classes.every((c) => !cells[c * positions + p] && !overlays[c * positions + p]))
+      .filter(
+        (p) =>
+          pack.allowed[p] &&
+          pack.classes.every((c) => !cells[c * positions + p] && !overlays[c * positions + p]),
+      )
       .sort((a, b) => toSlot(a) - toSlot(b));
     if (free.length > 0) place(pack, free[0]);
   }
@@ -220,7 +238,8 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
   let temperature = START_TEMPERATURE;
   for (let move = 0; move < totalMoves; move++) {
     if (move % 1000 === 0) {
-      temperature = START_TEMPERATURE * Math.pow(END_TEMPERATURE / START_TEMPERATURE, move / totalMoves);
+      temperature =
+        START_TEMPERATURE * Math.pow(END_TEMPERATURE / START_TEMPERATURE, move / totalMoves);
     }
     const kind = Math.random();
     if (kind < 0.12) tryTeacherChange();
@@ -269,7 +288,9 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
     if (adjustable.length === 0) return;
     const role = pick(adjustable);
     const previous = role.current;
-    const next = pick(Math.random() < 0.9 && role.preferred.length > 0 ? role.preferred : role.options);
+    const next = pick(
+      Math.random() < 0.9 && role.preferred.length > 0 ? role.preferred : role.options,
+    );
     if (next === previous) return;
     const before = cost;
     // Half of the time swap with a role of the new teacher, so full teachers can trade hours
@@ -375,7 +396,8 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
     cost -= companionCost(companion);
     if (companion.host) {
       companion.host.companion = null;
-      if (companion.host.pack.position >= 0) occupy(companion.teacher, companion.host.pack.position, -1);
+      if (companion.host.pack.position >= 0)
+        occupy(companion.teacher, companion.host.pack.position, -1);
     }
     companion.host = host;
     if (host) {
@@ -428,7 +450,9 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
 
   function parallelCost(subject: number, position: number): number {
     const count = running[subject * positions + position];
-    let sum = subjects[subject].no_parallel_classes ? Math.max(0, count - 1) * PARALLEL_CONFLICT : 0;
+    let sum = subjects[subject].no_parallel_classes
+      ? Math.max(0, count - 1) * PARALLEL_CONFLICT
+      : 0;
     if (count === 0) return sum;
     for (const [a, b] of exclusions) {
       if (a !== subject && b !== subject) continue;
@@ -497,7 +521,13 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
   }
 
   // Compares a lesson with the others of the same day, which lasts from cell `first` to `last`
-  function costOfPart(part: ClassPart, c: number, first: number, cell: number, last: number): number {
+  function costOfPart(
+    part: ClassPart,
+    c: number,
+    first: number,
+    cell: number,
+    last: number,
+  ): number {
     let sum = part.boundary && cell !== first && cell !== last ? CLASS_RULE : 0;
     for (let i = 0; i < part.subjects.length; i++) {
       const subject = part.subjects[i];
@@ -579,16 +609,26 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
       const { position } = lesson.pack;
       const subject = subjects[lesson.subject];
       const teacher = teacherOf(lesson);
-      if (taken.has(`t${teacher}-${position}`) || !available[teacher][position] || used[teacher] >= capacity[teacher]) continue;
+      if (
+        taken.has(`t${teacher}-${position}`) ||
+        !available[teacher][position] ||
+        used[teacher] >= capacity[teacher]
+      )
+        continue;
       if (subject.no_parallel_classes && taken.has(`s${lesson.subject}-${position}`)) continue;
-      const excluded = exclusions.flatMap(([a, b]) => (a === lesson.subject ? [b] : b === lesson.subject ? [a] : []));
+      const excluded = exclusions.flatMap(([a, b]) =>
+        a === lesson.subject ? [b] : b === lesson.subject ? [a] : [],
+      );
       if (excluded.some((o) => taken.has(`s${o}-${position}`))) continue;
-      const days = lesson.assignments.map((a) => `${a.cls.id}-${lesson.subject}-${dayOf(position)}`);
+      const days = lesson.assignments.map(
+        (a) => `${a.cls.id}-${lesson.subject}-${dayOf(position)}`,
+      );
       const breaksRepetition = days.some((key) => {
         const own = slotsOf.get(key);
         if (!own) return false;
         const has = (offset: number) => own.has(position + offset);
-        if (subject.no_repeat_per_day || (subject.no_double_periods && (has(-1) || has(1)))) return true;
+        if (subject.no_repeat_per_day || (subject.no_double_periods && (has(-1) || has(1))))
+          return true;
         return (has(-1) && has(-2)) || (has(1) && has(2)) || (has(-1) && has(1));
       });
       if (breaksRepetition) continue;
@@ -616,7 +656,9 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
 
   // ── Setup ───────────────────────────────────────────────────────────────────
   function isExcludedBySomeone(subject: Subject): boolean {
-    return subjects.some((s) => s.no_parallel_classes && s.no_parallel_subject_ids.includes(subject.id));
+    return subjects.some(
+      (s) => s.no_parallel_classes && s.no_parallel_subject_ids.includes(subject.id),
+    );
   }
 
   function buildPackages(): { packages: Package[]; roles: Role[]; companions: Companion[] } {
@@ -628,19 +670,36 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
     const hoursOf = (classId: number, subjectId: number): SearchAssignment[] =>
       assignments
         .filter((a) => a.cls.id === classId && a.subject.id === subjectId)
-        .sort((a, b) => Number(a.fixedTeacherId === undefined) - Number(b.fixedTeacherId === undefined))
+        .sort(
+          (a, b) => Number(a.fixedTeacherId === undefined) - Number(b.fixedTeacherId === undefined),
+        )
         .flatMap((a) => Array.from({ length: a.remaining }, () => a));
 
-    const createRole = (subject: Subject, group: SearchAssignment[], hours: number): Role | null => {
+    const createRole = (
+      subject: Subject,
+      group: SearchAssignment[],
+      hours: number,
+    ): Role | null => {
       const substitute = substitutes.get(`${group[0].cls.id}-${subject.id}`);
       const rated = regularTeachers
         .filter((t) => canTeachSubject(t, subject.id))
-        .map((t) => ({ t, priority: Math.min(...group.map((a) => teacherSubjectPriority(t, subject.id, a.cls.id))) }));
+        .map((t) => ({
+          t,
+          priority: Math.min(...group.map((a) => teacherSubjectPriority(t, subject.id, a.cls.id))),
+        }));
       if (rated.length === 0) return null;
       const hasDesignated = rated.some((r) => r.priority === 1);
       const options = rated.map(({ t, priority }): TeacherOption => {
-        let perHour = priority === 1 ? 0 : priority === 2 ? (hasDesignated ? NOT_DESIGNATED : 0) : FALLBACK_TEACHER;
-        if (substitute !== undefined) perHour = t.id === substitute ? 0 : perHour + FALLBACK_TEACHER;
+        let perHour =
+          priority === 1
+            ? 0
+            : priority === 2
+              ? hasDesignated
+                ? NOT_DESIGNATED
+                : 0
+              : FALLBACK_TEACHER;
+        if (substitute !== undefined)
+          perHour = t.id === substitute ? 0 : perHour + FALLBACK_TEACHER;
         return { teacher: teacherIndex.get(t.id)!, cost: perHour * hours };
       });
       const gradeEntry = subject.grade_configs.find((g) => g.grade_level === group[0].gradeLevel);
@@ -662,7 +721,8 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
       const rounds = Array.from({ length: Math.max(0, ...lists.map((l) => l.length)) }, (_, i) =>
         lists.flatMap((l) => (l[i] ? [l[i]] : [])),
       );
-      const isFixed = (round: SearchAssignment[]) => round.some((a) => a.fixedTeacherId !== undefined);
+      const isFixed = (round: SearchAssignment[]) =>
+        round.some((a) => a.fixedTeacherId !== undefined);
       const open = rounds.filter((r) => !isFixed(r));
       const role = open.length > 0 ? createRole(subject, open[0], open.length) : null;
       const lessons: Lesson[] = [];
@@ -684,11 +744,24 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
     };
 
     const createPackage = (lessons: Lesson[], overlay = false) => {
-      const members = lessons.flatMap((l) => l.assignments.map((a) => ({ subject: l.subject, cls: a.cls, source: l.role ?? l.fixedTeacher })));
+      const members = lessons.flatMap((l) =>
+        l.assignments.map((a) => ({
+          subject: l.subject,
+          cls: a.cls,
+          source: l.role ?? l.fixedTeacher,
+        })),
+      );
       const parts: ClassPart[] = [];
       for (const { subject, cls, source } of members) {
         const c = classIndex.get(cls.id)!;
-        const part = (parts[c] ??= { subjects: [], sources: [], preferDouble: [], regular: false, wholeClass: false, boundary: false });
+        const part = (parts[c] ??= {
+          subjects: [],
+          sources: [],
+          preferDouble: [],
+          regular: false,
+          wholeClass: false,
+          boundary: false,
+        });
         const isRegular = !isAgAssignment(subjects[subject], cls.grade_level);
         part.subjects.push(subject);
         part.sources.push(source);
@@ -698,25 +771,36 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
         part.boundary ||= needsBoundary(subjects[subject], cls.grade_level);
       }
       const allowed = Array.from({ length: positions }, (_, p) =>
-        members.every(({ subject, cls }) =>
-          getSubjectAllowedDays(subjects[subject]).includes(toWeekday(p)) &&
-          getSubjectAllowedSlots(subjects[subject], maxSlotOf(cls)).includes(toSlot(p)),
+        members.every(
+          ({ subject, cls }) =>
+            getSubjectAllowedDays(subjects[subject]).includes(toWeekday(p)) &&
+            getSubjectAllowedSlots(subjects[subject], maxSlotOf(cls)).includes(toSlot(p)),
         ),
       );
-      const pack: Package = { lessons, classes: [...new Set(members.map((m) => classIndex.get(m.cls.id)!))], parts, allowed, position: -1, overlay };
+      const pack: Package = {
+        lessons,
+        classes: [...new Set(members.map((m) => classIndex.get(m.cls.id)!))],
+        parts,
+        allowed,
+        position: -1,
+        overlay,
+      };
       for (const lesson of lessons) lesson.pack = pack;
       packages.push(pack);
     };
 
     // Simultaneous lessons need different teachers, e.g. when a trainee teaches both partner subjects
     const findCounterpart = (candidates: Lesson[], together: Lesson[]): Lesson | undefined =>
-      candidates.find((l) => l.fixedTeacher < 0 || !together.some((o) => o.fixedTeacher === l.fixedTeacher)) ?? candidates[0];
+      candidates.find(
+        (l) => l.fixedTeacher < 0 || !together.some((o) => o.fixedTeacher === l.fixedTeacher),
+      ) ?? candidates[0];
 
     const isCoupled = (s: Subject) => s.coupled_class_ids.length > 0;
     const single = new Map<string, Lesson[]>();
     for (const cls of classes) {
       for (const subject of subjects) {
-        if (!isCoupled(subject)) single.set(`${cls.id}-${subject.id}`, createLessons(subject, [cls]));
+        if (!isCoupled(subject))
+          single.set(`${cls.id}-${subject.id}`, createLessons(subject, [cls]));
       }
     }
     const packed = new Set<Lesson>();
@@ -729,7 +813,13 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
     // e.g. LMS | Deutsch. A group with a single possible slot cannot expect all partner
     // teachers at that moment: it only may share the slot with its partners.
     const coupledLessons = new Map(
-      subjects.filter(isCoupled).map((s) => [s.id, createLessons(s, classes.filter((c) => s.coupled_class_ids.includes(c.id)))]),
+      subjects.filter(isCoupled).map((s) => [
+        s.id,
+        createLessons(
+          s,
+          classes.filter((c) => s.coupled_class_ids.includes(c.id)),
+        ),
+      ]),
     );
     for (const [subjectId, lessons] of coupledLessons) {
       const subject = subjects[subjectIndex.get(subjectId)!];
@@ -744,12 +834,17 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
         const together = [lesson];
         for (const partner of partners) {
           if (isCoupled(partner)) {
-            const other = findCounterpart(coupledLessons.get(partner.id)!.filter((l) => !packed.has(l)), together);
+            const other = findCounterpart(
+              coupledLessons.get(partner.id)!.filter((l) => !packed.has(l)),
+              together,
+            );
             if (other) together.push(other);
             continue;
           }
           for (const { cls } of lesson.assignments) {
-            const open = (single.get(`${cls.id}-${partner.id}`) ?? []).filter((l) => !packed.has(l));
+            const open = (single.get(`${cls.id}-${partner.id}`) ?? []).filter(
+              (l) => !packed.has(l),
+            );
             const counterpart = findCounterpart(shuffle(open), together);
             if (counterpart) together.push(counterpart);
           }
@@ -762,8 +857,11 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
     for (const cls of classes) {
       for (const subject of subjects) {
         if (isCoupled(subject)) continue;
-        const open = (s: Subject) => (single.get(`${cls.id}-${s.id}`) ?? []).filter((l) => !packed.has(l));
-        const partners = subjects.filter((s) => s !== subject && !isCoupled(s) && arePartners(s, subject));
+        const open = (s: Subject) =>
+          (single.get(`${cls.id}-${s.id}`) ?? []).filter((l) => !packed.has(l));
+        const partners = subjects.filter(
+          (s) => s !== subject && !isCoupled(s) && arePartners(s, subject),
+        );
         // The subject with the most hours leads, so every partner hour finds its counterpart
         const lead = [subject, ...partners].sort((a, b) => open(b).length - open(a).length)[0];
         if (partners.length > 0 && lead !== subject) continue;
@@ -777,7 +875,8 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
         }
       }
     }
-    for (const lessons of single.values()) for (const lesson of lessons) if (!packed.has(lesson)) pack([lesson]);
+    for (const lessons of single.values())
+      for (const lesson of lessons) if (!packed.has(lesson)) pack([lesson]);
 
     assignInitialTeachers(roles);
     return { packages, roles, companions: createCompanions(packages.flatMap((p) => p.lessons)) };
@@ -788,12 +887,15 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
     const left = [...capacity];
     for (const t of teachers) {
       for (const cfg of t.training_subjects) {
-        const mentor = cfg.mentor_teacher_id === null ? undefined : teacherIndex.get(cfg.mentor_teacher_id);
+        const mentor =
+          cfg.mentor_teacher_id === null ? undefined : teacherIndex.get(cfg.mentor_teacher_id);
         if (t.is_trainee && mentor !== undefined) left[mentor]--;
       }
     }
     const choice = (r: Role) => r.preferred.length || Infinity;
-    for (const role of shuffle(roles).sort((a, b) => choice(a) - choice(b) || b.lessons.length - a.lessons.length)) {
+    for (const role of shuffle(roles).sort(
+      (a, b) => choice(a) - choice(b) || b.lessons.length - a.lessons.length,
+    )) {
       const ranked = shuffle(role.options).sort((a, b) => a.cost - b.cost);
       role.current = ranked.find((o) => left[o.teacher] >= role.lessons.length) ?? ranked[0];
       left[role.current.teacher] -= role.lessons.length;
@@ -807,7 +909,11 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
       for (let i = 0; i < count; i++) {
         const created: Companion = { ...companion, host: null };
         const host = shuffle(companion.hosts)
-          .sort((a, b) => Number(teacherOf(b) === companion.hostTeacher) - Number(teacherOf(a) === companion.hostTeacher))
+          .sort(
+            (a, b) =>
+              Number(teacherOf(b) === companion.hostTeacher) -
+              Number(teacherOf(a) === companion.hostTeacher),
+          )
           .find((l) => !l.companion);
         if (host) {
           host.companion = created;
@@ -819,13 +925,24 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
     teachers.forEach((trainee, teacher) => {
       if (!trainee.is_trainee) return;
       for (const cfg of trainee.training_subjects) {
-        const mentor = cfg.mentor_teacher_id === null ? undefined : teacherIndex.get(cfg.mentor_teacher_id);
+        const mentor =
+          cfg.mentor_teacher_id === null ? undefined : teacherIndex.get(cfg.mentor_teacher_id);
         if (mentor === undefined) continue;
         const own = lessons.filter((l) => l.subject === subjectIndex.get(cfg.subject_id));
         const regular = own.filter((l) => l.role);
-        add(1, { teacher: mentor, kind: "mentored", hosts: own.filter((l) => l.fixedTeacher === teacher), hostTeacher: -1 });
+        add(1, {
+          teacher: mentor,
+          kind: "mentored",
+          hosts: own.filter((l) => l.fixedTeacher === teacher),
+          hostTeacher: -1,
+        });
         add(cfg.guided_hours, { teacher, kind: "guided", hosts: regular, hostTeacher: mentor });
-        add(cfg.observation_hours, { teacher, kind: "observation", hosts: regular, hostTeacher: -1 });
+        add(cfg.observation_hours, {
+          teacher,
+          kind: "observation",
+          hosts: regular,
+          hostTeacher: -1,
+        });
       }
     });
     return companions;

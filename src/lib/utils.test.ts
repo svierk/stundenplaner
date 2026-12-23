@@ -7,8 +7,9 @@ describe("cn", () => {
   });
 
   it("handles conditional classes", () => {
-    expect(cn("base", false && "conditional")).toBe("base");
-    expect(cn("base", true && "conditional")).toBe("base conditional");
+    const getClasses = (isActive: boolean) => cn("base", isActive && "conditional");
+    expect(getClasses(false)).toBe("base");
+    expect(getClasses(true)).toBe("base conditional");
   });
 
   it("resolves tailwind conflicts", () => {
