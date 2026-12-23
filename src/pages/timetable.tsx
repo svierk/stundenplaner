@@ -7,6 +7,8 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { getClassParts, getTeacherParts } from "@/components/timetable/lesson-parts";
+import { LessonTile, TILE_HEIGHT } from "@/components/timetable/lesson-tile";
 import { Checkbox } from "@/components/ui/checkbox";
 import { save } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
@@ -31,24 +33,6 @@ import { generateTimetable } from "@/utils/scheduler";
 import { exportTimetableToExcel } from "@/utils/excel-export";
 import { WEEKDAYS } from "@/types";
 import type { Subject, Timetable, TimetableEntry, Weekday } from "@/types";
-
-// Marker suffixes for the second teacher, distinguishing trainee attachment categories
-// from regular double staffing: (M) mentor-accompanied independent hour, (H) observation,
-// (A) guided lesson.
-const KIND_SUFFIX: Record<string, string> = {
-  mentored: " (M)",
-  observation: " (H)",
-  guided: " (A)",
-  normal: "",
-};
-const KIND_LABEL: Record<string, string> = {
-  mentored: "Begleitung",
-  observation: "Hospitation",
-  guided: "Anleitung",
-  normal: "",
-};
-const secondLabel = (e: TimetableEntry) =>
-  `${e.second_teacher_abbreviation}${KIND_SUFFIX[e.second_teacher_kind ?? "normal"]}`;
 
 function isValidSwap(
   src: TimetableEntry,
@@ -496,71 +480,7 @@ export function TimetablePage() {
                       title={`Klasse ${cls.name}`}
                       entries={entries}
                       maxSlot={maxSlot}
-                      getCellClass={(day, slot) => {
-                        const matching = entries.filter((e) => e.day === day && e.slot === slot);
-                        if (matching.length > 1) return "rounded overflow-hidden text-xs";
-                        const e = matching[0];
-                        return e?.is_double_staffed
-                          ? "rounded px-1.5 py-1 text-xs bg-emerald-50 border border-emerald-300"
-                          : "rounded px-1.5 py-1 text-xs bg-primary/10 border border-primary/20";
-                      }}
-                      renderCell={(day, slot) => {
-                        const matching = entries.filter((e) => e.day === day && e.slot === slot);
-                        if (matching.length === 0) return null;
-                        if (matching.length === 1) {
-                          const e = matching[0];
-                          return (
-                            <>
-                              <div className="font-medium">{e.subject_name}</div>
-                              <div className="text-muted-foreground">
-                                {e.teacher_abbreviation}
-                                {e.is_double_staffed && e.second_teacher_abbreviation && (
-                                  <span className="text-emerald-700"> + {secondLabel(e)}</span>
-                                )}
-                              </div>
-                            </>
-                          );
-                        }
-                        if (matching.length === 2) {
-                          return (
-                            <div className="flex divide-x divide-primary/20">
-                              {matching.map((e, i) => (
-                                <div
-                                  key={i}
-                                  className={`flex-1 px-1.5 py-1 ${e.is_double_staffed ? "bg-emerald-50" : "bg-primary/10"}`}
-                                >
-                                  <div className="font-medium">{e.subject_name}</div>
-                                  <div className="text-muted-foreground">
-                                    {e.teacher_abbreviation}
-                                    {e.is_double_staffed && e.second_teacher_abbreviation && (
-                                      <span className="text-emerald-700"> + {secondLabel(e)}</span>
-                                    )}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          );
-                        }
-                        // 3+ subjects: vertical stack so long names are not truncated
-                        return (
-                          <div className="divide-y divide-primary/20">
-                            {matching.map((e, i) => (
-                              <div
-                                key={i}
-                                className={`flex items-baseline gap-1 px-1.5 py-0.5 ${e.is_double_staffed ? "bg-emerald-50" : "bg-primary/10"}`}
-                              >
-                                <span className="font-medium flex-1 min-w-0 truncate">{e.subject_name}</span>
-                                <span className="text-muted-foreground shrink-0">
-                                  {e.teacher_abbreviation}
-                                  {e.is_double_staffed && e.second_teacher_abbreviation && (
-                                    <span className="text-emerald-700"> +{secondLabel(e)}</span>
-                                  )}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        );
-                      }}
+                      renderCell={(lessons) => <LessonTile parts={getClassParts(lessons)} />}
                       onCellDragStart={(day, slot) => {
                         const matching = entries.filter((e) => e.day === day && e.slot === slot);
                         if (matching.length === 1) {
@@ -601,8 +521,7 @@ export function TimetablePage() {
               : displayedTeachers.map((teacher) => {
                   const entries = allEntries.filter(
                     (e) =>
-                      e.teacher_abbreviation === teacher.abbreviation ||
-                      (e.is_double_staffed && e.second_teacher_abbreviation === teacher.abbreviation),
+                      e.teacher_id === teacher.id || (e.is_double_staffed && e.second_teacher_id === teacher.id),
                   );
                   if (entries.length === 0 && selectedTeacherAbbr !== "all") return null;
                   const maxSlot = entries.reduce((m, e) => Math.max(m, e.slot), 6);
@@ -612,57 +531,7 @@ export function TimetablePage() {
                       title={`${teacher.last_name}, ${teacher.first_name} (${teacher.abbreviation})`}
                       entries={entries}
                       maxSlot={maxSlot}
-                      getCellClass={(day, slot) => {
-                        const matching = entries.filter((e) => e.day === day && e.slot === slot);
-                        const e = matching[0];
-                        if (!e) return "rounded px-1.5 py-1 text-xs bg-primary/10 border border-primary/20";
-                        const isSecondary = e.is_double_staffed && e.second_teacher_abbreviation === teacher.abbreviation;
-                        return isSecondary
-                          ? "rounded px-1.5 py-1 text-xs bg-emerald-50 border border-emerald-300"
-                          : "rounded px-1.5 py-1 text-xs bg-primary/10 border border-primary/20";
-                      }}
-                      renderCell={(day, slot) => {
-                        const matching = entries.filter((e) => e.day === day && e.slot === slot);
-                        if (matching.length === 0) return null;
-                        if (matching.length === 1) {
-                          const e = matching[0];
-                          const isSecondary =
-                            e.is_double_staffed && e.second_teacher_abbreviation === teacher.abbreviation;
-                          const kindLabel = isSecondary ? KIND_LABEL[e.second_teacher_kind ?? "normal"] : "";
-                          return (
-                            <>
-                              <div className="font-medium">{e.subject_name}</div>
-                              <div className="text-muted-foreground">
-                                {e.class_name}
-                                {kindLabel && <span className="text-emerald-700"> ({kindLabel})</span>}
-                              </div>
-                            </>
-                          );
-                        }
-                        // Coupled group: same subject taught to multiple classes → single tile
-                        const allSameSubject = matching.every((e) => e.subject_id === matching[0].subject_id);
-                        if (allSameSubject) {
-                          const names = matching.map((e) => e.class_name);
-                          const classLabel = names.length === 2 ? names.join(" + ") : names.join(", ");
-                          return (
-                            <>
-                              <div className="font-medium">{matching[0].subject_name}</div>
-                              <div className="text-muted-foreground">{classLabel}</div>
-                            </>
-                          );
-                        }
-                        // Fallback: different subjects at same slot (edge case)
-                        return (
-                          <div className="flex divide-x divide-primary/20">
-                            {matching.map((e, i) => (
-                              <div key={i} className="flex-1 px-1.5 py-1 bg-primary/10">
-                                <div className="font-medium">{e.subject_name}</div>
-                                <div className="text-muted-foreground">{e.class_name}</div>
-                              </div>
-                            ))}
-                          </div>
-                        );
-                      }}
+                      renderCell={(lessons) => <LessonTile parts={getTeacherParts(lessons, teacher.id)} />}
                     />
                   );
                 })}
@@ -695,17 +564,15 @@ function TimetableGrid({
   entries,
   maxSlot,
   renderCell,
-  getCellClass,
   onCellDragStart,
   onCellDrop,
   onDragEnd,
   cellDragState,
 }: {
   title: string;
-  entries: { day: Weekday; slot: number }[];
+  entries: TimetableEntry[];
   maxSlot: number;
-  renderCell: (day: Weekday, slot: number) => ReactNode;
-  getCellClass?: (day: Weekday, slot: number) => string;
+  renderCell: (lessons: TimetableEntry[]) => ReactNode;
   onCellDragStart?: (day: Weekday, slot: number) => void;
   onCellDrop?: (day: Weekday, slot: number) => void;
   onDragEnd?: () => void;
@@ -813,7 +680,7 @@ function TimetableGrid({
                     {slot}.
                   </td>
                   {([1, 2, 3, 4, 5] as Weekday[]).map((day) => {
-                    const hasEntry = entries.some((e) => e.day === day && e.slot === slot);
+                    const lessons = entries.filter((e) => e.day === day && e.slot === slot);
                     const ds = cellDragState ? cellDragState(day, slot) : null;
                     const isValidTarget = ds === "valid-target";
                     return (
@@ -823,19 +690,19 @@ function TimetableGrid({
                         data-slot={slot}
                         className={`p-1 border-r align-top transition-colors${isValidTarget ? " bg-blue-50" : ""}`}
                       >
-                        {hasEntry ? (
+                        {lessons.length > 0 ? (
                           <div
-                            className={`${getCellClass ? getCellClass(day, slot) : "rounded px-1.5 py-1 text-xs bg-primary/10 border border-primary/20"}${ds === "source" ? " opacity-50" : ds === "valid-target" ? " ring-2 ring-blue-400" : ""}`}
+                            className={`rounded ${TILE_HEIGHT}${ds === "source" ? " opacity-50" : ds === "valid-target" ? " ring-2 ring-blue-400" : ""}`}
                             onPointerDown={onCellDragStart ? (e) => handlePointerDown(e, day, slot) : undefined}
                             onPointerMove={onCellDragStart ? handlePointerMove : undefined}
                             onPointerUp={onCellDragStart ? handlePointerUp : undefined}
                             onPointerCancel={onCellDragStart ? handlePointerCancel : undefined}
                             style={onCellDragStart ? { cursor: "grab", userSelect: "none" } : undefined}
                           >
-                            {renderCell(day, slot)}
+                            {renderCell(lessons)}
                           </div>
                         ) : (
-                          <div className="h-10" />
+                          <div className={TILE_HEIGHT} />
                         )}
                       </td>
                     );
