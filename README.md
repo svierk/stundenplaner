@@ -17,6 +17,7 @@ Eine Desktop-Anwendung zur automatischen Erstellung von Wochenstundenplänen fü
 - **Fachverwaltung** – Fächer mit Kategorie (Hauptfach, Nebenfach, AG), klassenstufenspezifischen Wochenstunden, erlaubten Wochentagen und Stundenbeschränkungen konfigurieren; Einschränkungen wie Keine Doppelstunden, nachrangige Doppelbesetzung und Kein Parallelunterricht festlegen
 - **Lehrkräfteverwaltung** – Lehrkraftprofile mit erlaubten Fächern (inkl. optionaler Klasseneinschränkung), nicht erlaubten Fächern, Wochenstunden, Zusatzaufgaben, freien Tagen, freien Stunden und Klassenleitungszuweisungen pflegen
 - **Klassenverwaltung** – Klassen mit Klassenstufe und Freistunden-Option anlegen; Min./Max.-Stunden pro Tag klassenstufenübergreifend konfigurieren
+- **Suche** – Fächer, Lehrkräfte und Klassen in den Übersichten nach Name und weiteren angezeigten Angaben filtern, z. B. Kürzel, Klassenstufe oder Zusatzaufgabe
 - **Automatische Stundenplanerstellung** – Constraint-basierter Algorithmus, der alle konfigurierten Regeln berücksichtigt:
   - Lehrkraftverfügbarkeit und Fachkompetenz (priorisierte Zuordnung: designierte Klasse → allgemein erlaubt → Fallback)
   - Freitage- und Freistunden-Einschränkungen pro Lehrkraft

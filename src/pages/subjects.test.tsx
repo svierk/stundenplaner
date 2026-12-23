@@ -217,6 +217,27 @@ describe("SubjectsPage", () => {
     expect(firstColumn()).toEqual(["Chor", "Deutsch"]);
   });
 
+  it("searches by name, category and grade level", async () => {
+    await db.createSubject(subjectData());
+    await db.createSubject(
+      subjectData({
+        name: "Chor",
+        category: "minor",
+        grade_configs: [{ grade_level: 3, hours_per_week: 1, category_override: "activity" }],
+      }),
+    );
+    renderPage(<SubjectsPage />);
+    const search = await screen.findByRole("searchbox", { name: "Suche nach Fach" });
+    await fill(search, "deu");
+    expect(firstColumn()).toEqual(["Deutsch"]);
+    for (const text of ["nebenfach", "AG", "Kl. 3", "Klasse 3"]) {
+      await fill(search, text);
+      expect(firstColumn()).toEqual(["Chor"]);
+    }
+    await fill(search, "Sport");
+    expect(firstColumn()).toEqual(["Keine Treffer für „Sport“"]);
+  });
+
   it("reports if loading fails", async () => {
     vi.spyOn(db, "getSubjects").mockRejectedValue("gesperrt");
     renderPage(<SubjectsPage />);

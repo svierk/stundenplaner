@@ -7,7 +7,9 @@ import { useClassStore } from "@/stores/class-store";
 import { useTeacherStore } from "@/stores/teacher-store";
 import { useToast } from "@/hooks/use-toast";
 import { loadData } from "@/utils/load-data";
+import { NoMatchesRow, SearchField } from "@/components/ui/search-field";
 import { SortHeader } from "@/components/ui/sort-header";
+import { matchesSearch } from "@/utils/search";
 import type { SchoolClass } from "@/types";
 
 export function ClassesPage() {
@@ -16,6 +18,7 @@ export function ClassesPage() {
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<SchoolClass | undefined>();
+  const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
@@ -46,6 +49,18 @@ export function ClassesPage() {
     }
   });
 
+  const teacherOf = (cls: SchoolClass) => teachers.find((t) => t.own_class_id === cls.id);
+
+  const visible = sorted.filter((cls) => {
+    const teacher = teacherOf(cls);
+    return matchesSearch(search, [
+      cls.name,
+      `Klasse ${cls.grade_level}`,
+      teacher?.first_name,
+      teacher?.last_name,
+    ]);
+  });
+
   useEffect(() => {
     loadData(fetch, fetchTeachers);
   }, [fetch, fetchTeachers]);
@@ -53,6 +68,8 @@ export function ClassesPage() {
   const handleCreate = async (data: Parameters<typeof create>[0]) => {
     try {
       await create(data);
+      // Otherwise the search could hide the new entry
+      setSearch("");
       toast({ title: "Klasse erstellt" });
     } catch (err) {
       toast({ variant: "destructive", title: "Fehler beim Erstellen", description: String(err) });
@@ -120,85 +137,89 @@ export function ClassesPage() {
           </Button>
         </div>
       ) : (
-        <div className="rounded-lg border border-gray-200 overflow-hidden bg-white shadow-sm">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50 border-b border-gray-200">
-                <SortHeader
-                  label="Klasse"
-                  sortKey="name"
-                  currentKey={sortKey}
-                  currentDir={sortDir}
-                  onSort={handleSort}
-                />
-                <SortHeader
-                  label="Klassenleitung"
-                  sortKey="teacher"
-                  currentKey={sortKey}
-                  currentDir={sortDir}
-                  onSort={handleSort}
-                />
-                <SortHeader
-                  label="Stufe"
-                  sortKey="grade"
-                  currentKey={sortKey}
-                  currentDir={sortDir}
-                  onSort={handleSort}
-                />
-                <SortHeader
-                  label="Freistunden"
-                  sortKey="free"
-                  currentKey={sortKey}
-                  currentDir={sortDir}
-                  onSort={handleSort}
-                />
-                <th className="p-3 w-24"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map((cls) => (
-                <tr
-                  key={cls.id}
-                  className="border-t hover:bg-blue-50/60 transition-colors cursor-default"
-                >
-                  <td className="p-3 font-medium">{cls.name}</td>
-                  <td className="p-3 text-muted-foreground">
-                    {(() => {
-                      const t = teachers.find((t) => t.own_class_id === cls.id);
-                      return t ? `${t.last_name}, ${t.first_name}` : "–";
-                    })()}
-                  </td>
-                  <td className="p-3">
-                    <Badge variant="secondary">Klasse {cls.grade_level}</Badge>
-                  </td>
-                  <td className="p-3 text-muted-foreground">
-                    {cls.allow_free_periods ? "Ja" : "Nein"}
-                  </td>
-                  <td className="p-3">
-                    <div className="flex gap-1 justify-end">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`${cls.name} bearbeiten`}
-                        onClick={() => openEdit(cls)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`${cls.name} löschen`}
-                        onClick={() => handleDelete(cls)}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </div>
-                  </td>
+        <>
+          <SearchField label="Suche nach Klasse" value={search} onChange={setSearch} />
+          <div className="rounded-lg border border-gray-200 overflow-hidden bg-white shadow-sm">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-gray-50 border-b border-gray-200">
+                  <SortHeader
+                    label="Klasse"
+                    sortKey="name"
+                    currentKey={sortKey}
+                    currentDir={sortDir}
+                    onSort={handleSort}
+                  />
+                  <SortHeader
+                    label="Klassenleitung"
+                    sortKey="teacher"
+                    currentKey={sortKey}
+                    currentDir={sortDir}
+                    onSort={handleSort}
+                  />
+                  <SortHeader
+                    label="Stufe"
+                    sortKey="grade"
+                    currentKey={sortKey}
+                    currentDir={sortDir}
+                    onSort={handleSort}
+                  />
+                  <SortHeader
+                    label="Freistunden"
+                    sortKey="free"
+                    currentKey={sortKey}
+                    currentDir={sortDir}
+                    onSort={handleSort}
+                  />
+                  <th className="p-3 w-24"></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {visible.length === 0 && <NoMatchesRow search={search} colSpan={5} />}
+                {visible.map((cls) => (
+                  <tr
+                    key={cls.id}
+                    className="border-t hover:bg-blue-50/60 transition-colors cursor-default"
+                  >
+                    <td className="p-3 font-medium">{cls.name}</td>
+                    <td className="p-3 text-muted-foreground">
+                      {(() => {
+                        const t = teacherOf(cls);
+                        return t ? `${t.last_name}, ${t.first_name}` : "–";
+                      })()}
+                    </td>
+                    <td className="p-3">
+                      <Badge variant="secondary">Klasse {cls.grade_level}</Badge>
+                    </td>
+                    <td className="p-3 text-muted-foreground">
+                      {cls.allow_free_periods ? "Ja" : "Nein"}
+                    </td>
+                    <td className="p-3">
+                      <div className="flex gap-1 justify-end">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`${cls.name} bearbeiten`}
+                          onClick={() => openEdit(cls)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`${cls.name} löschen`}
+                          onClick={() => handleDelete(cls)}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {/* Mounted anew each time, so that it starts without the previous input */}

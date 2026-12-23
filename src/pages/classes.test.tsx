@@ -127,6 +127,34 @@ describe("ClassesPage", () => {
     expect(firstColumn()).toEqual(["2a", "1a"]);
   });
 
+  it("searches by name, grade level and teacher", async () => {
+    await createClasses();
+    renderPage(<ClassesPage />);
+    expect(await screen.findByText("Abel, Kim")).toBeVisible();
+    const search = screen.getByRole("searchbox", { name: "Suche nach Klasse" });
+    await fill(search, "2A");
+    expect(firstColumn()).toEqual(["2a"]);
+    await fill(search, "Klasse 1");
+    expect(firstColumn()).toEqual(["1a"]);
+    await fill(search, "Kim Abel");
+    expect(firstColumn()).toEqual(["1a"]);
+    await fill(search, "5x");
+    expect(firstColumn()).toEqual(["Keine Treffer für „5x“"]);
+    await userEvent.clear(search);
+    expect(firstColumn()).toEqual(["1a", "2a"]);
+  });
+
+  it("ends the search after creating a class", async () => {
+    await createClasses();
+    renderPage(<ClassesPage />);
+    await fill(await screen.findByRole("searchbox"), "2a");
+    await clickButton("Neue Klasse");
+    await fill(nameInput(), "3b");
+    await clickButton("Speichern");
+    expect(await screen.findByText("Klasse erstellt")).toBeVisible();
+    expect(firstColumn()).toEqual(["1a", "2a", "3b"]);
+  });
+
   it("reports if loading fails", async () => {
     vi.spyOn(db, "getTeachers").mockRejectedValue("gesperrt");
     renderPage(<ClassesPage />);
