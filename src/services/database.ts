@@ -662,6 +662,11 @@ export async function saveTimetable(
   return timetableId;
 }
 
+export async function renameTimetable(id: number, name: string): Promise<void> {
+  const db = await getDb();
+  await db.execute("UPDATE timetables SET name = ? WHERE id = ?", [name, id]);
+}
+
 export async function deleteTimetable(id: number): Promise<void> {
   const db = await getDb();
   await db.execute("DELETE FROM timetables WHERE id = ?", [id]);

@@ -1,0 +1,626 @@
+import { hasSecondTeacher } from "@/components/timetable/lesson-parts";
+import { MAX_SLOTS_PER_DAY, WEEKDAYS } from "@/types";
+import type { SchoolClass, Subject, Teacher, Timetable, TimetableEntry } from "@/types";
+import { getSubtitle, PLAN_COLOR as COLOR } from "./timetable-plan";
+import {
+  columnName,
+  writeWorkbook,
+  type Cell,
+  type CellStyle,
+  type Highlight,
+  type Sheet,
+} from "./xlsx-writer";
+
+/**
+ * The overall view of a timetable as a workbook to continue working with. Its structure follows
+ * the workbook the school has used for planning: the distribution of subjects with the hours of
+ * the teachers, and the main timetable with all classes side by side. Hours are calculated by
+ * formulas, subjects and teachers can be chosen from lists and highlighted by color.
+ */
+
+export interface OverviewData {
+  timetable: Timetable;
+  classes: SchoolClass[];
+  subjects: Subject[];
+  teachers: Teacher[];
+}
+
+const DISTRIBUTION_SHEET = "Fächerverteilung";
+const TIMETABLE_SHEET = "Hauptstundenplan";
+const LISTS_SHEET = "Listen";
+// Defined names, see `getListsSheet`
+const TEACHER_LIST = "KuerzelListe";
+const SUBJECT_LIST = "FachListe";
+const HIGHLIGHT_LIST = "HervorhebenListe";
+
+const NOT_TAUGHT = "E2E5EA";
+const SEPARATOR = "94A3B8";
+const HIGHLIGHTS = [
+  { fill: "2563EB", color: "FFFFFF" },
+  { fill: "DC2626", color: "FFFFFF" },
+  { fill: "D946EF", color: "FFFFFF" },
+  { fill: "F59E0B", color: "0F172A" },
+  { fill: "0F766E", color: "FFFFFF" },
+  { fill: "475569", color: "FFFFFF" },
+];
+const FONT_SIZE = 9;
+const LINE_HEIGHT = 13;
+
+const hair = { line: "hair" as const, color: SEPARATOR };
+const headerStyle: CellStyle = {
+  fill: COLOR.header,
+  border: SEPARATOR,
+  align: "center",
+  font: { bold: true, size: FONT_SIZE, color: COLOR.text },
+};
+const bodyStyle: CellStyle = {
+  border: SEPARATOR,
+  align: "center",
+  shrink: true,
+  font: { size: FONT_SIZE, color: COLOR.text },
+};
+const doubleStaffingStyle: CellStyle = {
+  ...bodyStyle,
+  fill: COLOR.highlightedTile,
+  font: { size: FONT_SIZE, color: COLOR.emerald },
+};
+
+const range = (fromCol: number, fromRow: number, toCol: number, toRow: number) =>
+  `${columnName(fromCol)}${fromRow}:${columnName(toCol)}${toRow}`;
+const absoluteRange = (col: number, fromRow: number, toRow: number) =>
+  `$${columnName(col)}$${fromRow}:$${columnName(col)}$${toRow}`;
+
+const getClassTeacher = (teachers: Teacher[], cls: SchoolClass) =>
+  teachers.find((t) => t.is_class_teacher && t.own_class_id === cls.id)?.abbreviation ?? "";
+
+/**
+ * Title, subtitle and the fields for highlighting in the first two rows. `fields` contains the
+ * first column and the width of each field, `labelColumn` the column of the label before them.
+ */
+function getHead(
+  title: string,
+  timetable: Timetable,
+  labelColumn: number,
+  fields: { col: number; colSpan: number }[],
+): Cell[] {
+  const labelSpan = fields[0].col - labelColumn;
+  return [
+    {
+      row: 1,
+      col: 1,
+      colSpan: labelColumn - 1,
+      value: title,
+      style: { font: { bold: true, size: 18, color: COLOR.text } },
+    },
+    {
+      row: 2,
+      col: 1,
+      colSpan: labelColumn - 1,
+      value: getSubtitle({ schoolYear: timetable.school_year }),
+      style: { font: { size: 10, color: COLOR.muted } },
+    },
+    {
+      row: 2,
+      col: labelColumn,
+      colSpan: labelSpan,
+      value: "Hervorheben:",
+      style: { align: "right", font: { size: 10, color: COLOR.muted } },
+    },
+    ...fields.map(({ col, colSpan }, i) => ({
+      row: 2,
+      col,
+      colSpan,
+      style: {
+        align: "center" as const,
+        font: { bold: true, size: 10, color: COLOR.text },
+        sides: Object.fromEntries(
+          ["left", "right", "top", "bottom"].map((side) => [
+            side,
+            { line: "thin", color: HIGHLIGHTS[i].fill },
+          ]),
+        ),
+      },
+    })),
+  ];
+}
+
+/** Colors all cells of the ranges that contain the text of one of the fields. */
+const getHighlights = (fields: { col: number }[], ranges: string[]): Highlight[] =>
+  fields.flatMap(({ col }, i) => {
+    const field = `$${columnName(col)}$2`;
+    return [`${columnName(col)}2`, ...ranges].map((area) => {
+      const first = area.split(":")[0];
+      return { ...HIGHLIGHTS[i], range: area, formula: `AND(${first}<>"",${first}=${field})` };
+    });
+  });
+
+// ─── Distribution of subjects ────────────────────────────────────────────────
+
+interface Assignment {
+  teacher: string;
+  /** Lessons that count for the hours of the teacher. */
+  hours: number;
+  /** Lessons taught together with another class, for which the hours already count. */
+  sharedHours: number;
+}
+
+/** The lessons of every teacher per class and subject. A lesson with several classes counts once. */
+function getAssignments(entries: TimetableEntry[]) {
+  const counted = new Set<string>();
+  const main = new Map<string, Assignment[]>();
+  const double = new Map<string, Assignment[]>();
+  const add = (map: Map<string, Assignment[]>, e: TimetableEntry, id: number, teacher: string) => {
+    const key = `${e.class_id}-${e.subject_id}`;
+    const list = map.get(key) ?? [];
+    map.set(key, list);
+    let assignment = list.find((a) => a.teacher === teacher);
+    if (!assignment) list.push((assignment = { teacher, hours: 0, sharedHours: 0 }));
+    const lesson = `${id}-${e.day}-${e.slot}`;
+    if (counted.has(lesson)) assignment.sharedHours++;
+    else assignment.hours++;
+    counted.add(lesson);
+  };
+  for (const e of entries) {
+    add(main, e, e.teacher_id, e.teacher_abbreviation ?? "");
+    if (hasSecondTeacher(e)) add(double, e, e.second_teacher_id!, e.second_teacher_abbreviation!);
+  }
+  const get = (map: Map<string, Assignment[]>) => (cls: SchoolClass, subject: Subject) =>
+    map.get(`${cls.id}-${subject.id}`) ?? [];
+  return { getMain: get(main), getDouble: get(double) };
+}
+
+/** Teacher and hours per line. Hours in brackets are text, so the formulas ignore them. */
+const getLines = (assignments: Assignment[]): [string, number | string][] =>
+  assignments.flatMap(({ teacher, hours, sharedHours }) => [
+    ...(hours > 0 ? [[teacher, hours] as [string, number]] : []),
+    ...(sharedHours > 0 ? [[teacher, `(${sharedHours})`] as [string, string]] : []),
+  ]);
+
+const COLUMNS_PER_SUBJECT = 4;
+const FIRST_SUBJECT_COLUMN = 3;
+const SPARE_TEACHER_ROWS = 5;
+
+function getDistributionSheet({ timetable, classes, subjects, teachers }: OverviewData): Sheet {
+  const { getMain, getDouble } = getAssignments(timetable.entries);
+  const isTaught = (cls: SchoolClass, subject: Subject) =>
+    getMain(cls, subject).length > 0 ||
+    (!subject.excluded_class_ids.includes(cls.id) &&
+      subject.grade_configs.some((g) => g.grade_level === cls.grade_level && g.hours_per_week > 0));
+  const columns = subjects
+    .filter((subject) => classes.some((cls) => isTaught(cls, subject)))
+    .map((subject, i) => ({ subject, col: FIRST_SUBJECT_COLUMN + i * COLUMNS_PER_SUBJECT }));
+  const lastColumn = FIRST_SUBJECT_COLUMN + columns.length * COLUMNS_PER_SUBJECT - 1;
+
+  const fields = HIGHLIGHTS.map((_, i) => ({ col: 14 + 2 * i, colSpan: 2 }));
+  const cells = getHead("Fächerverteilung", timetable, 10, fields);
+  const rowHeights = [26, 18, 20, 16];
+  cells.push(
+    { row: 3, col: 1, rowSpan: 2, value: "Klasse", style: headerStyle },
+    { row: 3, col: 2, rowSpan: 2, value: "Klassenleitung", style: headerStyle },
+  );
+  for (const { subject, col } of columns) {
+    const small: CellStyle = { ...headerStyle, font: { size: 8, color: COLOR.muted } };
+    cells.push(
+      { row: 3, col, colSpan: COLUMNS_PER_SUBJECT, value: subject.name, style: headerStyle },
+      { row: 4, col, colSpan: 2, value: "Haupt.", style: { ...small, sides: { right: hair } } },
+      {
+        row: 4,
+        col: col + 2,
+        colSpan: 2,
+        value: "DPB",
+        style: { ...small, sides: { left: hair } },
+      },
+    );
+  }
+
+  const firstClassRow = rowHeights.length + 1;
+  const totals = new Map<string, { main: number; double: number }>();
+  const addToTotal = (kind: "main" | "double", lines: [string, number | string][]) => {
+    for (const [teacher, hours] of lines) {
+      const total = totals.get(teacher) ?? { main: 0, double: 0 };
+      if (typeof hours === "number") total[kind] += hours;
+      totals.set(teacher, total);
+    }
+  };
+  for (const cls of classes) {
+    const row = rowHeights.length + 1;
+    const content = columns.map(({ subject, col }) => ({
+      col,
+      isTaught: isTaught(cls, subject),
+      main: getLines(getMain(cls, subject)),
+      double: getLines(getDouble(cls, subject)),
+    }));
+    const lines = Math.max(3, ...content.flatMap((c) => [c.main.length, c.double.length]));
+    rowHeights.push(...Array<number>(lines).fill(LINE_HEIGHT));
+    cells.push(
+      { row, col: 1, rowSpan: lines, value: cls.name, style: headerStyle },
+      {
+        row,
+        col: 2,
+        rowSpan: lines,
+        value: getClassTeacher(teachers, cls),
+        style: bodyStyle,
+      },
+    );
+    for (const { col, isTaught: taught, main, double } of content) {
+      addToTotal("main", main);
+      addToTotal("double", double);
+      // A single teacher is centered over all lines, several ones are listed
+      const mainSpan = main.length > 1 ? 1 : lines;
+      for (let line = 0; line < lines; line++) {
+        const inner: CellStyle["sides"] = {
+          ...(line > 0 ? { top: hair } : {}),
+          ...(line < lines - 1 ? { bottom: hair } : {}),
+        };
+        if (line % mainSpan === 0) {
+          const base: CellStyle = {
+            ...bodyStyle,
+            fill: !taught ? NOT_TAUGHT : main.length > 0 ? COLOR.tile : undefined,
+          };
+          const sides = mainSpan === 1 ? inner : {};
+          const position = { row: row + line, rowSpan: mainSpan };
+          cells.push(
+            {
+              ...position,
+              col,
+              value: main[line]?.[0],
+              style: { ...base, sides: { ...sides, right: hair } },
+            },
+            {
+              ...position,
+              col: col + 1,
+              value: main[line]?.[1],
+              style: { ...base, sides: { ...sides, left: hair, right: hair } },
+            },
+          );
+        }
+        const base: CellStyle = double[line]
+          ? doubleStaffingStyle
+          : { ...bodyStyle, fill: taught ? undefined : NOT_TAUGHT };
+        cells.push(
+          {
+            row: row + line,
+            col: col + 2,
+            value: double[line]?.[0],
+            style: { ...base, sides: { ...inner, left: hair, right: hair } },
+          },
+          {
+            row: row + line,
+            col: col + 3,
+            value: double[line]?.[1],
+            style: { ...base, sides: { ...inner, left: hair } },
+          },
+        );
+      }
+    }
+  }
+  const lastClassRow = rowHeights.length;
+
+  const note = (value: string) => {
+    rowHeights.push(LINE_HEIGHT);
+    cells.push({
+      row: rowHeights.length,
+      col: 1,
+      colSpan: 24,
+      value,
+      style: { font: { size: 8, color: COLOR.muted } },
+    });
+  };
+  note("DPB: Doppelbesetzung. Grau: Fach wird in der Klasse nicht unterrichtet.");
+  note("In Klammern: gemeinsamer Unterricht mit einer anderen Klasse, dort bereits gezählt.");
+  rowHeights.push(LINE_HEIGHT);
+
+  // Hours of the teachers. The table has no merged cells, otherwise Excel could not sort it.
+  const tableRow = rowHeights.length + 1;
+  rowHeights.push(92);
+  ["Kürzel", "Name"].forEach((value, i) =>
+    cells.push({ row: tableRow, col: i + 1, value, style: headerStyle }),
+  );
+  ["Stunden/Woche", "Unterricht", "Doppelbesetzung", "Zusatzaufgaben", "Differenz"].forEach(
+    (value, i) =>
+      cells.push({
+        row: tableRow,
+        col: i + 3,
+        value,
+        style: { ...headerStyle, isVertical: true },
+      }),
+  );
+  const sumHours = (row: number, offset: number) =>
+    columns
+      .map(({ col }) => {
+        const names = absoluteRange(col + offset, firstClassRow, lastClassRow);
+        const hours = absoluteRange(col + offset + 1, firstClassRow, lastClassRow);
+        return `SUMIF(${names},$A${row},${hours})`;
+      })
+      .join("+") || "0";
+  const rows: (Teacher | null)[] = [...teachers, ...Array<null>(SPARE_TEACHER_ROWS).fill(null)];
+  for (const teacher of rows) {
+    const row = rowHeights.length + 1;
+    rowHeights.push(LINE_HEIGHT);
+    const { main, double } = totals.get(teacher?.abbreviation ?? "") ?? { main: 0, double: 0 };
+    const duties = teacher?.additional_duty_hours ?? 0;
+    const calculated = (col: number, formula: string, value: number): Cell => ({
+      row,
+      col,
+      formula: `IF($A${row}="","",${formula})`,
+      value: teacher ? value : "",
+      style: { ...bodyStyle, fill: COLOR.header },
+    });
+    cells.push(
+      { row, col: 1, value: teacher?.abbreviation, style: bodyStyle },
+      {
+        row,
+        col: 2,
+        value: teacher ? `${teacher.first_name} ${teacher.last_name}` : undefined,
+        style: { ...bodyStyle, align: "left" },
+      },
+      { row, col: 3, value: teacher?.hours_per_week, style: bodyStyle },
+      calculated(4, sumHours(row, 0), main),
+      calculated(5, sumHours(row, 2), double),
+      { row, col: 6, value: teacher ? duties : undefined, style: bodyStyle },
+      calculated(
+        7,
+        `D${row}+E${row}+F${row}-C${row}`,
+        main + double + duties - (teacher?.hours_per_week ?? 0),
+      ),
+    );
+  }
+  const lastRow = rowHeights.length;
+  const difference = `G${tableRow + 1}`;
+
+  return {
+    name: DISTRIBUTION_SHEET,
+    columnWidths: [
+      8,
+      22,
+      ...Array<number>(Math.max(lastColumn, fields[fields.length - 1].col + 1) - 2)
+        .fill(0)
+        .map((_, i) => (i % 2 === 0 ? 6 : 4.5)),
+    ],
+    rowHeights,
+    cells,
+    paper: "a3",
+    frozen: { rows: 4, columns: 2 },
+    autoFilter: range(1, tableRow, 7, lastRow),
+    dropdowns: [
+      { ranges: fields.map(({ col }) => `${columnName(col)}2`), source: HIGHLIGHT_LIST },
+      {
+        ranges: [
+          range(2, firstClassRow, 2, lastClassRow),
+          ...columns.flatMap(({ col }) => [
+            range(col, firstClassRow, col, lastClassRow),
+            range(col + 2, firstClassRow, col + 2, lastClassRow),
+          ]),
+        ],
+        source: TEACHER_LIST,
+      },
+    ],
+    highlights: [
+      ...getHighlights(fields, [
+        range(2, firstClassRow, lastColumn, lastClassRow),
+        range(1, tableRow + 1, 1, lastRow),
+      ]),
+      {
+        range: `${difference}:G${lastRow}`,
+        formula: `${difference}=0`,
+        fill: "D1FAE5",
+        color: COLOR.emerald,
+      },
+      {
+        range: `${difference}:G${lastRow}`,
+        formula: `AND(ISNUMBER(${difference}),${difference}<>0)`,
+        fill: "FEE2E2",
+        color: "B91C1C",
+      },
+    ],
+  };
+}
+
+// ─── Main timetable ──────────────────────────────────────────────────────────
+
+const COLUMNS_PER_CLASS = 3;
+const FIRST_CLASS_COLUMN = 3;
+
+function getTimetableSheet({ timetable, classes, teachers }: OverviewData): Sheet {
+  const columns = classes.map((cls, i) => ({
+    cls,
+    col: FIRST_CLASS_COLUMN + i * COLUMNS_PER_CLASS,
+  }));
+  const lastColumn = FIRST_CLASS_COLUMN + classes.length * COLUMNS_PER_CLASS - 1;
+  const fields = HIGHLIGHTS.map((_, i) => ({
+    col: 9 + Math.floor(i / 2) * COLUMNS_PER_CLASS + (i % 2),
+    colSpan: 1 + (i % 2),
+  }));
+  const cells = getHead("Hauptstundenplan", timetable, 6, fields);
+  const rowHeights = [26, 18, 18, 16];
+  cells.push(
+    { row: 3, col: 1, rowSpan: 2, value: "Bemerkungen", style: headerStyle },
+    { row: 3, col: 2, rowSpan: 2, value: "Std.", style: headerStyle },
+  );
+  for (const { cls, col } of columns) {
+    const small: CellStyle = { ...headerStyle, font: { size: 8, color: COLOR.muted } };
+    cells.push(
+      { row: 3, col, colSpan: 2, value: cls.name, style: headerStyle },
+      { row: 3, col: col + 2, value: getClassTeacher(teachers, cls), style: bodyStyle },
+      { row: 4, col, value: "Fach", style: { ...small, sides: { right: hair } } },
+      {
+        row: 4,
+        col: col + 1,
+        value: "Haupt.",
+        style: { ...small, sides: { left: hair, right: hair } },
+      },
+      { row: 4, col: col + 2, value: "DPB", style: { ...small, sides: { left: hair } } },
+    );
+  }
+
+  const firstRow = rowHeights.length + 1;
+  const firstLines: number[] = [];
+  const lastSlot = timetable.entries.reduce((max, e) => Math.max(max, e.slot), MAX_SLOTS_PER_DAY);
+  for (const day of WEEKDAYS) {
+    rowHeights.push(16);
+    cells.push({
+      row: rowHeights.length,
+      col: 1,
+      colSpan: lastColumn,
+      value: day.label,
+      style: { ...headerStyle, align: "left", font: { bold: true, size: 10, color: COLOR.text } },
+    });
+    const absent = teachers
+      .filter((t) => t.has_free_day && t.free_days.includes(day.value))
+      .map((t) => t.abbreviation);
+    for (let slot = 1; slot <= lastSlot; slot++) {
+      const row = rowHeights.length + 1;
+      firstLines.push(row);
+      const lessons = columns.map(({ cls }) =>
+        timetable.entries.filter(
+          (e) => e.class_id === cls.id && e.day === day.value && e.slot === slot,
+        ),
+      );
+      const lines = Math.max(2, ...lessons.map((l) => l.length));
+      rowHeights.push(...Array<number>(lines).fill(LINE_HEIGHT));
+      cells.push({ row, col: 2, rowSpan: lines, value: `${slot}.`, style: headerStyle });
+      for (let line = 0; line < lines; line++) {
+        const inner: CellStyle["sides"] = {
+          ...(line > 0 ? { top: hair } : {}),
+          ...(line < lines - 1 ? { bottom: hair } : {}),
+        };
+        cells.push({
+          row: row + line,
+          col: 1,
+          value:
+            slot === 1 && line === 0 && absent.length > 0
+              ? `Frei: ${absent.join(", ")}`
+              : undefined,
+          style: { ...bodyStyle, align: "left", sides: inner },
+        });
+        columns.forEach(({ col }, i) => {
+          const e: TimetableEntry | undefined = lessons[i][line];
+          const base: CellStyle = {
+            ...bodyStyle,
+            fill: lessons[i].length > 0 ? COLOR.tile : undefined,
+          };
+          const isDouble = e && hasSecondTeacher(e);
+          cells.push(
+            {
+              row: row + line,
+              col,
+              value: e?.subject_name,
+              style: { ...base, sides: { ...inner, right: hair } },
+            },
+            {
+              row: row + line,
+              col: col + 1,
+              value: e?.teacher_abbreviation,
+              style: { ...base, sides: { ...inner, left: hair, right: hair } },
+            },
+            {
+              row: row + line,
+              col: col + 2,
+              value: isDouble ? e.second_teacher_abbreviation : undefined,
+              style: {
+                ...(isDouble ? doubleStaffingStyle : base),
+                sides: { ...inner, left: hair },
+              },
+            },
+          );
+        });
+      }
+    }
+  }
+  const lastRow = rowHeights.length;
+
+  rowHeights.push(18);
+  cells.push({
+    row: rowHeights.length,
+    col: 1,
+    colSpan: 2,
+    value: "Stunden pro Klasse",
+    style: headerStyle,
+  });
+  for (const { cls, col } of columns) {
+    // Parallel subjects are on further lines, so counting the first ones counts the hours
+    const hours = new Set(
+      timetable.entries.filter((e) => e.class_id === cls.id).map((e) => `${e.day}-${e.slot}`),
+    ).size;
+    cells.push({
+      row: rowHeights.length,
+      col,
+      colSpan: COLUMNS_PER_CLASS,
+      formula: `COUNTA(${firstLines.map((row) => `${columnName(col)}${row}`).join(",")})`,
+      value: hours,
+      style: headerStyle,
+    });
+  }
+
+  const columnCount = Math.max(lastColumn, fields[fields.length - 1].col + 1);
+  return {
+    name: TIMETABLE_SHEET,
+    columnWidths: [
+      24,
+      5,
+      ...Array<number>(columnCount - 2)
+        .fill(0)
+        .map((_, i) => (i % COLUMNS_PER_CLASS === 0 ? 12 : 6.5)),
+    ],
+    rowHeights,
+    cells,
+    paper: "a3",
+    frozen: { rows: 4, columns: 2 },
+    dropdowns: [
+      { ranges: fields.map(({ col }) => `${columnName(col)}2`), source: HIGHLIGHT_LIST },
+      {
+        ranges: columns.map(({ col }) => range(col, firstRow, col, lastRow)),
+        source: SUBJECT_LIST,
+      },
+      {
+        ranges: columns.map(({ col }) => range(col + 1, firstRow, col + 2, lastRow)),
+        source: TEACHER_LIST,
+      },
+    ],
+    highlights: getHighlights(fields, [range(FIRST_CLASS_COLUMN, 3, lastColumn, lastRow)]),
+  };
+}
+
+// ─── Lists ───────────────────────────────────────────────────────────────────
+
+/** One column with teachers and subjects, because a dropdown can only show a single column. */
+function getListsSheet({ subjects, teachers }: OverviewData) {
+  const values = [...teachers.map((t) => t.abbreviation), ...subjects.map((s) => s.name)];
+  const sheet: Sheet = {
+    name: LISTS_SHEET,
+    columnWidths: [30],
+    rowHeights: [20, ...values.map(() => 15)],
+    cells: [
+      { row: 1, col: 1, value: "Auswahl: Kürzel und Fächer", style: headerStyle },
+      ...values.map((value, i) => ({
+        row: i + 2,
+        col: 1,
+        value,
+        style: { ...bodyStyle, align: "left" as const },
+      })),
+    ],
+  };
+  const list = (from: number, count: number) =>
+    `${LISTS_SHEET}!${absoluteRange(1, from, from + Math.max(1, count) - 1)}`;
+  const names = {
+    [TEACHER_LIST]: list(2, teachers.length),
+    [SUBJECT_LIST]: list(2 + teachers.length, subjects.length),
+    [HIGHLIGHT_LIST]: list(2, values.length),
+  };
+  return { sheet, names };
+}
+
+const CATEGORY_ORDER = { main: 0, minor: 1, activity: 2 };
+
+export function exportOverview(data: OverviewData): Uint8Array {
+  const subjects = [...data.subjects].sort(
+    (a, b) =>
+      CATEGORY_ORDER[a.category] - CATEGORY_ORDER[b.category] || a.name.localeCompare(b.name, "de"),
+  );
+  const sorted = { ...data, subjects };
+  const lists = getListsSheet(sorted);
+  return writeWorkbook(
+    [getDistributionSheet(sorted), getTimetableSheet(sorted), lists.sheet],
+    lists.names,
+  );
+}

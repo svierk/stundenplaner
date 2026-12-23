@@ -8,6 +8,7 @@ interface TimetableStore {
   loading: boolean;
   fetch: () => Promise<void>;
   save: (name: string, schoolYear: string, entries: Omit<TimetableEntry, "id" | "timetable_id">[], warnings?: string[]) => Promise<number>;
+  rename: (id: number, name: string) => Promise<void>;
   remove: (id: number) => Promise<void>;
   removeMany: (ids: number[]) => Promise<void>;
   setActive: (timetable: Timetable | null) => void;
@@ -33,6 +34,13 @@ export const useTimetableStore = create<TimetableStore>((set, get) => ({
     const id = await db.saveTimetable(name, schoolYear, entries, warnings);
     await get().fetch();
     return id;
+  },
+
+  rename: async (id, name) => {
+    await db.renameTimetable(id, name);
+    const { activeTimetable } = get();
+    if (activeTimetable?.id === id) set({ activeTimetable: { ...activeTimetable, name } });
+    await get().fetch();
   },
 
   remove: async (id) => {

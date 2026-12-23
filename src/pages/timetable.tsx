@@ -1,17 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarDays, Play, Trash2, AlertTriangle, ChevronDown, Loader2, Settings2 } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { CalendarDays, Play, Trash2, AlertTriangle, ChevronDown, Loader2, Settings2, Table2, Upload } from "lucide-react";
 import { ExportButtons, type ExportFormat } from "@/components/timetable/export-buttons";
 import { getClassParts, getTeacherParts } from "@/components/timetable/lesson-parts";
 import { LessonTile, TILE_HEIGHT } from "@/components/timetable/lesson-tile";
-import { Checkbox } from "@/components/ui/checkbox";
-import { save } from "@tauri-apps/plugin-dialog";
+import { ManageDialog } from "@/components/timetable/manage-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import { readTextFile } from "@tauri-apps/plugin-fs";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,17 +25,28 @@ import { useTimetableStore } from "@/stores/timetable-store";
 import { useGradeLevelStore } from "@/stores/grade-level-store";
 import { useToast } from "@/hooks/use-toast";
 import { generateTimetable } from "@/utils/scheduler";
+import { importTimetable } from "@/services/timetable-import";
 import { exportClassPlans, exportTeacherPlans } from "@/utils/excel-export";
+import { exportOverview } from "@/utils/overview-export";
+import {
+  createTimetableFile,
+  describeImport,
+  parseTimetableFile,
+  TIMETABLE_FILE_EXTENSION,
+} from "@/utils/timetable-file";
 import {
   getClassEntries,
   getClassPlans,
   getExportFileName,
+  getFileName,
   getTeacherEntries,
   getTeacherPlans,
   type Plan,
 } from "@/utils/timetable-plan";
 import { WEEKDAYS } from "@/types";
 import type { SchoolClass, Subject, Teacher, Timetable, TimetableEntry, Weekday } from "@/types";
+
+const TIMETABLE_FILE_FILTER = { name: "Stundenplan", extensions: [TIMETABLE_FILE_EXTENSION] };
 
 function isValidSwap(
   src: TimetableEntry,
@@ -131,14 +136,12 @@ export function TimetablePage() {
   const { subjects, fetch: fetchSubjects } = useSubjectStore();
   const { teachers, fetch: fetchTeachers } = useTeacherStore();
   const { classes, fetch: fetchClasses } = useClassStore();
-  const { timetables, activeTimetable, loading, fetch: fetchTimetables, save: saveTimetable, remove, removeMany, setActive, swapEntries } = useTimetableStore();
+  const { timetables, activeTimetable, loading, fetch: fetchTimetables, save: saveTimetable, rename, remove, removeMany, setActive, swapEntries } = useTimetableStore();
   const { configs: gradeLevelConfigs, fetch: fetchGradeLevelConfigs } = useGradeLevelStore();
   const { toast } = useToast();
 
   const [generating, setGenerating] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [deleting, setDeleting] = useState(false);
   const [warningsOpen, setWarningsOpen] = useState(false);
   const [schoolYear, setSchoolYear] = useState(`${new Date().getFullYear()}/${new Date().getFullYear() + 1}`);
   const [viewMode, setViewMode] = useState<"classes" | "teachers">("classes");
@@ -206,28 +209,68 @@ export function TimetablePage() {
     toast({ title: "Stundenplan gelöscht" });
   };
 
-  const handleDeleteSelected = async () => {
-    const ids = [...selected];
-    if (ids.length === 0) return;
-    setDeleting(true);
+  const handleDeleteSelected = async (ids: number[]) => {
     try {
       await removeMany(ids);
-      setSelected(new Set());
       setManageOpen(false);
       toast({ title: `${ids.length} ${ids.length > 1 ? "Stundenpläne" : "Stundenplan"} gelöscht` });
     } catch (err) {
       toast({ variant: "destructive", title: "Fehler beim Löschen", description: String(err) });
-    } finally {
-      setDeleting(false);
     }
   };
 
-  const toggleSelect = (id: number) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
+  const handleRename = async (timetable: Timetable, name: string) => {
+    try {
+      await rename(timetable.id, name);
+    } catch (err) {
+      toast({ variant: "destructive", title: "Fehler beim Umbenennen", description: String(err) });
+    }
+  };
+
+  const handleShare = async (timetable: Timetable) => {
+    try {
+      const destPath = await save({
+        defaultPath: getFileName(timetable.name, TIMETABLE_FILE_EXTENSION),
+        filters: [TIMETABLE_FILE_FILTER],
+      });
+      if (!destPath) return;
+      const file = createTimetableFile(timetable, { classes, subjects, teachers });
+      await invoke("save_file", {
+        path: destPath,
+        data: Array.from(new TextEncoder().encode(file)),
+      });
+      toast({ title: "Stundenplan gespeichert", description: destPath });
+    } catch (err) {
+      toast({ variant: "destructive", title: "Speichern fehlgeschlagen", description: String(err) });
+    }
+  };
+
+  const handleImport = async () => {
+    try {
+      const path = await open({ multiple: false, filters: [TIMETABLE_FILE_FILTER] });
+      if (!path) return;
+      const file = parseTimetableFile(await readTextFile(path));
+      const local = { classes, subjects, teachers };
+      const notes = describeImport(file, local);
+      if (
+        notes.length > 0 &&
+        !confirm(`Stundenplan "${file.name}" importieren?\n\n${notes.join("\n\n")}`)
+      )
+        return;
+      const isNameTaken = timetables.some((t) => t.name === file.name);
+      const name = isNameTaken ? `${file.name} (importiert)` : file.name;
+      const id = await importTimetable(file, local, name);
+      await Promise.all([fetchClasses(), fetchSubjects(), fetchTeachers(), fetchTimetables()]);
+      setActive(useTimetableStore.getState().timetables.find((t) => t.id === id) ?? null);
+      toast({ title: "Stundenplan importiert", description: name });
+    } catch (err) {
+      toast({
+        variant: "destructive",
+        title: "Import fehlgeschlagen",
+        description: err instanceof Error ? err.message : String(err),
+      });
+    }
+  };
 
   const saveExport = async (
     fileName: string,
@@ -276,6 +319,11 @@ export function TimetablePage() {
         : exportTeacherPlans(timetable, selection, { withWorkload: selection === teachers }),
     );
 
+  const handleExportOverview = (timetable: Timetable) =>
+    saveExport(getExportFileName(timetable, "Gesamtübersicht", "xlsx"), "xlsx", () =>
+      exportOverview({ timetable, classes, subjects, teachers }),
+    );
+
   const allPlansLabel = viewMode === "classes" ? "Alle Klassen" : "Alle Lehrkräfte";
 
   const allEntries = activeTimetable?.entries ?? [];
@@ -299,9 +347,18 @@ export function TimetablePage() {
             Stundenplan generieren, ansehen und exportieren
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {activeTimetable && (
             <>
+              <Button
+                variant="outline"
+                title="Fächerverteilung und Hauptstundenplan als Excel-Datei exportieren"
+                disabled={activeTimetable.entries.length === 0}
+                onClick={() => handleExportOverview(activeTimetable)}
+              >
+                <Table2 className="h-4 w-4" />
+                Gesamtübersicht
+              </Button>
               <span className="self-center whitespace-nowrap text-sm text-muted-foreground">
                 {allPlansLabel}:
               </span>
@@ -361,11 +418,19 @@ export function TimetablePage() {
                 ))}
               </SelectContent>
             </Select>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={handleImport}
+              title="Stundenplan aus einer Datei importieren"
+            >
+              <Upload className="h-4 w-4" />
+            </Button>
             {timetables.length > 0 && (
               <Button
                 variant="outline"
                 size="icon"
-                onClick={() => { setSelected(new Set()); setManageOpen(true); }}
+                onClick={() => setManageOpen(true)}
                 title="Stundenpläne verwalten"
               >
                 <Settings2 className="h-4 w-4" />
@@ -374,58 +439,16 @@ export function TimetablePage() {
           </div>
         </div>
 
-        <Dialog open={manageOpen} onOpenChange={(o) => { if (!o) { setManageOpen(false); setSelected(new Set()); } }}>
-          <DialogContent className="max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Stundenpläne verwalten</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-1 max-h-72 overflow-y-auto pr-1">
-              {timetables.map((t) => (
-                <label
-                  key={t.id}
-                  className="flex items-center gap-3 p-2 rounded-md hover:bg-muted/50 cursor-pointer select-none"
-                >
-                  <Checkbox
-                    checked={selected.has(t.id)}
-                    onCheckedChange={() => toggleSelect(t.id)}
-                  />
-                  <span className="text-sm flex-1 min-w-0 truncate">{t.name}</span>
-                  {activeTimetable?.id === t.id && (
-                    <span className="text-xs text-primary font-medium shrink-0">Aktiv</span>
-                  )}
-                </label>
-              ))}
-            </div>
-            <div className="flex items-center justify-between pt-1">
-              <button
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-                onClick={() =>
-                  setSelected(
-                    selected.size === timetables.length
-                      ? new Set()
-                      : new Set(timetables.map((t) => t.id)),
-                  )
-                }
-              >
-                {selected.size === timetables.length ? "Auswahl aufheben" : "Alle auswählen"}
-              </button>
-              <span className="text-xs text-muted-foreground">{selected.size} ausgewählt</span>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => { setManageOpen(false); setSelected(new Set()); }}>
-                Abbrechen
-              </Button>
-              <Button
-                variant="destructive"
-                disabled={selected.size === 0 || deleting}
-                onClick={handleDeleteSelected}
-              >
-                <Trash2 className="h-4 w-4" />
-                {deleting ? "Löschen..." : `${selected.size > 0 ? `${selected.size} ` : ""}Löschen`}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        {manageOpen && (
+          <ManageDialog
+            timetables={timetables}
+            activeId={activeTimetable?.id}
+            onClose={() => setManageOpen(false)}
+            onRename={handleRename}
+            onShare={handleShare}
+            onDelete={handleDeleteSelected}
+          />
+        )}
       </div>
 
       {(activeTimetable?.warnings?.length ?? 0) > 0 && (

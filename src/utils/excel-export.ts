@@ -73,12 +73,17 @@ function getTileCells(parts: LessonPart[], row: number, rowSpan: number, col: nu
     const position = { row: row + start, rowSpan: end - start };
     const style: CellStyle = { ...tileStyle(part), shrink: true };
     return [
-      { ...position, col, value: [subjectRun(part, 10)], style: { ...style, openSide: "right" } },
+      {
+        ...position,
+        col,
+        value: [subjectRun(part, 10)],
+        style: { ...style, sides: { right: null } },
+      },
       {
         ...position,
         col: col + 1,
         value: detailRuns(part, 10),
-        style: { ...style, openSide: "left", align: "right" },
+        style: { ...style, sides: { left: null }, align: "right" },
       },
     ];
   });
