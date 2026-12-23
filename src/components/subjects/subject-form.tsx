@@ -28,7 +28,6 @@ import type {
 import { WEEKDAYS, GRADE_LEVELS, MAX_SLOTS_PER_DAY, SUBJECT_CATEGORIES } from "@/types";
 
 interface SubjectFormProps {
-  open: boolean;
   onClose: () => void;
   onSubmit: (data: SubjectFormData) => Promise<void>;
   initial?: Subject;
@@ -44,7 +43,6 @@ const defaultGradeConfig = (grade: GradeLevel) => ({
 });
 
 export function SubjectForm({
-  open,
   onClose,
   onSubmit,
   initial,
@@ -110,7 +108,7 @@ export function SubjectForm({
 
   const toggleDay = (day: Weekday) => {
     setAllowedDays((prev) =>
-      prev.includes(day) ? prev.filter((d) => d !== day) : ([...prev, day].sort() as Weekday[]),
+      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort((a, b) => a - b),
     );
   };
 
@@ -175,7 +173,7 @@ export function SubjectForm({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{initial ? "Fach bearbeiten" : "Neues Fach"}</DialogTitle>

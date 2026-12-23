@@ -25,6 +25,7 @@ import { useClassStore } from "@/stores/class-store";
 import { useTimetableStore } from "@/stores/timetable-store";
 import { useGradeLevelStore } from "@/stores/grade-level-store";
 import { useToast } from "@/hooks/use-toast";
+import { loadData } from "@/utils/load-data";
 import { generateTimetable } from "@/utils/scheduler";
 import { importTimetable } from "@/services/timetable-import";
 import { exportClassPlans, exportTeacherPlans } from "@/utils/excel-export";
@@ -180,11 +181,7 @@ export function TimetablePage() {
   const dragEntryRef = useRef<TimetableEntry | null>(null);
 
   useEffect(() => {
-    fetchSubjects();
-    fetchTeachers();
-    fetchClasses();
-    fetchTimetables();
-    fetchGradeLevelConfigs();
+    loadData(fetchSubjects, fetchTeachers, fetchClasses, fetchTimetables, fetchGradeLevelConfigs);
   }, [fetchSubjects, fetchTeachers, fetchClasses, fetchTimetables, fetchGradeLevelConfigs]);
 
   const handleGenerate = async () => {
@@ -234,8 +231,12 @@ export function TimetablePage() {
 
   const handleDelete = async (timetable: Timetable) => {
     if (!confirm(`Stundenplan "${timetable.name}" wirklich löschen?`)) return;
-    await remove(timetable.id);
-    toast({ title: "Stundenplan gelöscht" });
+    try {
+      await remove(timetable.id);
+      toast({ title: "Stundenplan gelöscht" });
+    } catch (err) {
+      toast({ variant: "destructive", title: "Fehler beim Löschen", description: String(err) });
+    }
   };
 
   const handleDeleteSelected = async (ids: number[]) => {

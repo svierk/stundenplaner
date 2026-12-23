@@ -6,6 +6,7 @@ import { SubjectForm } from "@/components/subjects/subject-form";
 import { useSubjectStore } from "@/stores/subject-store";
 import { useClassStore } from "@/stores/class-store";
 import { useToast } from "@/hooks/use-toast";
+import { loadData } from "@/utils/load-data";
 import { SortHeader } from "@/components/ui/sort-header";
 import { SUBJECT_CATEGORIES } from "@/types";
 import type { Subject } from "@/types";
@@ -58,8 +59,7 @@ export function SubjectsPage() {
   });
 
   useEffect(() => {
-    fetch();
-    fetchClasses();
+    loadData(fetch, fetchClasses);
   }, [fetch, fetchClasses]);
 
   const handleCreate = async (data: Parameters<typeof create>[0]) => {
@@ -77,7 +77,6 @@ export function SubjectsPage() {
     try {
       await update(editing.id, data);
       toast({ title: "Fach aktualisiert" });
-      setEditing(undefined);
     } catch (err) {
       toast({ variant: "destructive", title: "Fehler beim Speichern", description: String(err) });
       throw err;
@@ -192,10 +191,20 @@ export function SubjectsPage() {
                   </td>
                   <td className="p-3">
                     <div className="flex gap-1 justify-end">
-                      <Button variant="ghost" size="icon" onClick={() => openEdit(subject)}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`${subject.name} bearbeiten`}
+                        onClick={() => openEdit(subject)}
+                      >
                         <Pencil className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleDelete(subject)}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`${subject.name} löschen`}
+                        onClick={() => handleDelete(subject)}
+                      >
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </div>
@@ -207,15 +216,16 @@ export function SubjectsPage() {
         </div>
       )}
 
-      <SubjectForm
-        key={editing?.id ?? "new"}
-        open={dialogOpen}
-        onClose={closeDialog}
-        onSubmit={editing ? handleUpdate : handleCreate}
-        initial={editing}
-        allSubjects={subjects}
-        allClasses={classes}
-      />
+      {/* Mounted anew each time, so that it starts without the previous input */}
+      {dialogOpen && (
+        <SubjectForm
+          onClose={closeDialog}
+          onSubmit={editing ? handleUpdate : handleCreate}
+          initial={editing}
+          allSubjects={subjects}
+          allClasses={classes}
+        />
+      )}
     </div>
   );
 }

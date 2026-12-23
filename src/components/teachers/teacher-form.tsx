@@ -29,7 +29,6 @@ import type {
 import { WEEKDAYS } from "@/types";
 
 interface TeacherFormProps {
-  open: boolean;
   onClose: () => void;
   onSubmit: (data: TeacherFormData) => Promise<void>;
   initial?: Teacher;
@@ -310,7 +309,6 @@ function TrainingSubjectConfigEditor({
 }
 
 export function TeacherForm({
-  open,
   onClose,
   onSubmit,
   initial,
@@ -380,7 +378,7 @@ export function TeacherForm({
 
   const toggleFreeDay = (day: Weekday) => {
     setFreeDays((prev) =>
-      prev.includes(day) ? prev.filter((d) => d !== day) : ([...prev, day].sort() as Weekday[]),
+      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort((a, b) => a - b),
     );
   };
 
@@ -427,7 +425,7 @@ export function TeacherForm({
     (!isTrainee || traineeErrors.length === 0);
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{initial ? "Lehrkraft bearbeiten" : "Neue Lehrkraft"}</DialogTitle>

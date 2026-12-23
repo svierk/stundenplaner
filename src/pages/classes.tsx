@@ -6,6 +6,7 @@ import { ClassForm } from "@/components/classes/class-form";
 import { useClassStore } from "@/stores/class-store";
 import { useTeacherStore } from "@/stores/teacher-store";
 import { useToast } from "@/hooks/use-toast";
+import { loadData } from "@/utils/load-data";
 import { SortHeader } from "@/components/ui/sort-header";
 import type { SchoolClass } from "@/types";
 
@@ -46,8 +47,7 @@ export function ClassesPage() {
   });
 
   useEffect(() => {
-    fetch();
-    fetchTeachers();
+    loadData(fetch, fetchTeachers);
   }, [fetch, fetchTeachers]);
 
   const handleCreate = async (data: Parameters<typeof create>[0]) => {
@@ -65,7 +65,6 @@ export function ClassesPage() {
     try {
       await update(editing.id, data);
       toast({ title: "Klasse aktualisiert" });
-      setEditing(undefined);
     } catch (err) {
       toast({ variant: "destructive", title: "Fehler beim Speichern", description: String(err) });
       throw err;
@@ -177,10 +176,20 @@ export function ClassesPage() {
                   </td>
                   <td className="p-3">
                     <div className="flex gap-1 justify-end">
-                      <Button variant="ghost" size="icon" onClick={() => openEdit(cls)}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`${cls.name} bearbeiten`}
+                        onClick={() => openEdit(cls)}
+                      >
                         <Pencil className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleDelete(cls)}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`${cls.name} löschen`}
+                        onClick={() => handleDelete(cls)}
+                      >
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </div>
@@ -192,13 +201,14 @@ export function ClassesPage() {
         </div>
       )}
 
-      <ClassForm
-        key={editing?.id ?? "new"}
-        open={dialogOpen}
-        onClose={closeDialog}
-        onSubmit={editing ? handleUpdate : handleCreate}
-        initial={editing}
-      />
+      {/* Mounted anew each time, so that it starts without the previous input */}
+      {dialogOpen && (
+        <ClassForm
+          onClose={closeDialog}
+          onSubmit={editing ? handleUpdate : handleCreate}
+          initial={editing}
+        />
+      )}
     </div>
   );
 }
