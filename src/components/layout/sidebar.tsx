@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { BookOpen, Users, GraduationCap, CalendarDays, Settings, LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { version } from "../../../package.json";
 
 const navItems = [
   { to: "/", label: "Dashboard", icon: LayoutGrid, end: true },
@@ -47,7 +48,7 @@ export function Sidebar() {
         ))}
       </nav>
       <div className="border-t border-gray-200 px-4 py-3">
-        <p className="text-xs text-gray-400">v0.1.0</p>
+        <p className="text-xs text-gray-400">v{version}</p>
       </div>
     </aside>
   );

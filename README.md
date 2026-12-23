@@ -40,6 +40,34 @@ Alle Daten werden **lokal auf Ihrem Gerät** in einer SQLite-Datenbank gespeiche
 
 ---
 
+## Installation
+
+Die Pakete stehen unter [Releases](https://github.com/svierk/stundenplaner/releases/latest) bereit. Weitere Programme sind nicht nötig.
+
+| Betriebssystem | Datei | Installation |
+|---|---|---|
+| macOS ab 13.3 (Apple-Chip, ab M1) | `Stundenplaner_*_aarch64.dmg` | Öffnen und die App in den Ordner _Programme_ ziehen |
+| Windows (64 Bit) | `Stundenplaner_*_x64-setup.exe` | Ausführen, Administratorrechte sind nicht nötig |
+| Linux (64 Bit) | `Stundenplaner_*_amd64.deb` / `Stundenplaner-*.x86_64.rpm` | Mit der Paketverwaltung installieren |
+
+> **Hinweis zu macOS:** Die App ist nicht mit einem Apple-Zertifikat signiert, deshalb verhindert macOS den ersten Start. Danach lässt sie sich unter _Systemeinstellungen_ → _Datenschutz & Sicherheit_ über _Dennoch öffnen_ freigeben. Das ist bei jedem heruntergeladenen Update erneut nötig.
+
+> **Hinweis zu Windows SmartScreen:** Die Pakete sind nicht signiert. Windows zeigt beim ersten Start deshalb die Warnung „Der Computer wurde durch Windows geschützt“. Über _Weitere Informationen_ → _Trotzdem ausführen_ lässt sich die App starten.
+
+### Update und Umzug auf ein anderes Gerät
+
+Für ein Update die neue Version wie oben installieren und die alte dabei ersetzen. Die Daten liegen getrennt von der App und bleiben erhalten:
+
+| Betriebssystem | Pfad |
+|---|---|
+| macOS | `~/Library/Application Support/com.sebastianoschwarz.stundenplaner/stundenplaner.db` |
+| Windows | `%APPDATA%\com.sebastianoschwarz.stundenplaner\stundenplaner.db` |
+| Linux | `~/.config/com.sebastianoschwarz.stundenplaner/stundenplaner.db` |
+
+Auf ein anderes Gerät kommen die Daten über _Einstellungen_ → _Datenbank exportieren_ und dort _Datenbank importieren_. Der Import ersetzt den kompletten Datenbestand und startet die App neu.
+
+---
+
 ## Technologie
 
 | Ebene | Technologie |
@@ -69,7 +97,7 @@ Alle Daten werden **lokal auf Ihrem Gerät** in einer SQLite-Datenbank gespeiche
 - macOS: Xcode Command Line Tools (`xcode-select --install`)
 - Windows: Microsoft C++ Build Tools + WebView2
 
-### Installation
+### Einrichtung
 
 ```bash
 # JavaScript-Abhängigkeiten installieren
@@ -100,7 +128,7 @@ npm run tauri build
 
 Vor jedem Commit prüft ein Git-Hook ([husky](https://github.com/typicode/husky) und [lint-staged](https://github.com/lint-staged/lint-staged)) Formatierung und Code. Er wird mit `npm install` eingerichtet.
 
-Bei jedem Pull Request laufen in der CI Prettier, ESLint, die Unit-Tests und der Build. [SonarQube Cloud](https://sonarcloud.io/project/overview?id=svierk_stundenplaner) bewertet dort zusätzlich die Codequalität, [Codecov](https://codecov.io/gh/svierk/stundenplaner) die Testabdeckung.
+Bei jedem Pull Request laufen in der CI Prettier, ESLint, die Tests von Frontend und Backend und der Build der Pakete für macOS, Windows und Linux. [SonarQube Cloud](https://sonarcloud.io/project/overview?id=svierk_stundenplaner) bewertet dort zusätzlich die Codequalität, [Codecov](https://codecov.io/gh/svierk/stundenplaner) die Testabdeckung.
 
 ---
 
