@@ -21,13 +21,12 @@ import type { SchoolClass, ClassFormData, GradeLevel } from "@/types";
 import { GRADE_LEVELS } from "@/types";
 
 interface ClassFormProps {
-  open: boolean;
   onClose: () => void;
   onSubmit: (data: ClassFormData) => Promise<void>;
   initial?: SchoolClass;
 }
 
-export function ClassForm({ open, onClose, onSubmit, initial }: ClassFormProps) {
+export function ClassForm({ onClose, onSubmit, initial }: ClassFormProps) {
   const [name, setName] = useState(initial?.name ?? "");
   const [gradeLevel, setGradeLevel] = useState<GradeLevel>(initial?.grade_level ?? 1);
   const [allowFreePeriods, setAllowFreePeriods] = useState(initial?.allow_free_periods ?? false);
@@ -51,7 +50,7 @@ export function ClassForm({ open, onClose, onSubmit, initial }: ClassFormProps) 
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{initial ? "Klasse bearbeiten" : "Neue Klasse"}</DialogTitle>

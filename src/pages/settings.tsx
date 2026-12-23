@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { useGradeLevelStore } from "@/stores/grade-level-store";
 import { useToast } from "@/hooks/use-toast";
+import { loadData } from "@/utils/load-data";
 import { GRADE_LEVELS } from "@/types";
 import type { GradeLevelConfig } from "@/types";
 
@@ -20,7 +21,7 @@ export function SettingsPage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    fetchConfigs();
+    loadData(fetchConfigs);
   }, [fetchConfigs]);
 
   // Take over the stored values once they are loaded or saved

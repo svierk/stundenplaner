@@ -7,6 +7,7 @@ import { useSubjectStore } from "@/stores/subject-store";
 import { useTeacherStore } from "@/stores/teacher-store";
 import { useClassStore } from "@/stores/class-store";
 import { useTimetableStore } from "@/stores/timetable-store";
+import { loadData } from "@/utils/load-data";
 
 export function DashboardPage() {
   const { subjects, fetch: fetchSubjects } = useSubjectStore();
@@ -15,10 +16,7 @@ export function DashboardPage() {
   const { timetables, fetch: fetchTimetables } = useTimetableStore();
 
   useEffect(() => {
-    fetchSubjects();
-    fetchTeachers();
-    fetchClasses();
-    fetchTimetables();
+    loadData(fetchSubjects, fetchTeachers, fetchClasses, fetchTimetables);
   }, [fetchSubjects, fetchTeachers, fetchClasses, fetchTimetables]);
 
   const stats = [

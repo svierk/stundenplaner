@@ -193,7 +193,7 @@ export async function getSubjects(): Promise<Subject[]> {
       allowed_days: allowedDays
         .filter((d) => d.subject_id === r.id)
         .map((d) => d.day as Weekday)
-        .sort(),
+        .sort((a, b) => a - b),
       allowed_slots: allowedSlots
         .filter((s) => s.subject_id === r.id)
         .map((s) => s.slot)

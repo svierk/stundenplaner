@@ -7,6 +7,7 @@ import { useTeacherStore } from "@/stores/teacher-store";
 import { useSubjectStore } from "@/stores/subject-store";
 import { useClassStore } from "@/stores/class-store";
 import { useToast } from "@/hooks/use-toast";
+import { loadData } from "@/utils/load-data";
 import { SortHeader } from "@/components/ui/sort-header";
 import { WEEKDAYS } from "@/types";
 import type { Teacher } from "@/types";
@@ -20,9 +21,7 @@ export function TeachersPage() {
   const [editing, setEditing] = useState<Teacher | undefined>();
 
   useEffect(() => {
-    fetch();
-    fetchSubjects();
-    fetchClasses();
+    loadData(fetch, fetchSubjects, fetchClasses);
   }, [fetch, fetchSubjects, fetchClasses]);
 
   const handleCreate = async (data: Parameters<typeof create>[0]) => {
@@ -40,7 +39,6 @@ export function TeachersPage() {
     try {
       await update(editing.id, data);
       toast({ title: "Lehrkraft aktualisiert" });
-      setEditing(undefined);
     } catch (err) {
       toast({ variant: "destructive", title: "Fehler beim Speichern", description: String(err) });
       throw err;
@@ -229,10 +227,20 @@ export function TeachersPage() {
                   </td>
                   <td className="p-3">
                     <div className="flex gap-1 justify-end">
-                      <Button variant="ghost" size="icon" onClick={() => openEdit(teacher)}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`${teacher.abbreviation} bearbeiten`}
+                        onClick={() => openEdit(teacher)}
+                      >
                         <Pencil className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleDelete(teacher)}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`${teacher.abbreviation} löschen`}
+                        onClick={() => handleDelete(teacher)}
+                      >
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </div>
@@ -244,16 +252,17 @@ export function TeachersPage() {
         </div>
       )}
 
-      <TeacherForm
-        key={editing?.id ?? "new"}
-        open={dialogOpen}
-        onClose={closeDialog}
-        onSubmit={editing ? handleUpdate : handleCreate}
-        initial={editing}
-        subjects={subjects}
-        classes={classes}
-        teachers={teachers}
-      />
+      {/* Mounted anew each time, so that it starts without the previous input */}
+      {dialogOpen && (
+        <TeacherForm
+          onClose={closeDialog}
+          onSubmit={editing ? handleUpdate : handleCreate}
+          initial={editing}
+          subjects={subjects}
+          classes={classes}
+          teachers={teachers}
+        />
+      )}
     </div>
   );
 }
