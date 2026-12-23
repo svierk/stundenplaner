@@ -17,6 +17,8 @@ export default defineConfig(async () => ({
 
   build: {
     rollupOptions: {
+      // Optional parts of jsPDF for HTML and SVG content, which the PDF export doesn't use
+      external: ["html2canvas", "dompurify", "canvg"],
       output: {
         manualChunks(id) {
           if (
