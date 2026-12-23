@@ -7,12 +7,16 @@ import { useSubjectStore } from "@/stores/subject-store";
 import { useClassStore } from "@/stores/class-store";
 import { useToast } from "@/hooks/use-toast";
 import { loadData } from "@/utils/load-data";
+import { NoMatchesRow, SearchField } from "@/components/ui/search-field";
 import { SortHeader } from "@/components/ui/sort-header";
+import { matchesSearch } from "@/utils/search";
 import { SUBJECT_CATEGORIES } from "@/types";
-import type { Subject } from "@/types";
+import type { Subject, SubjectCategory } from "@/types";
 
-function CategoryBadge({ category }: { category: import("@/types").SubjectCategory }) {
-  const label = SUBJECT_CATEGORIES.find((c) => c.value === category)?.label ?? category;
+const getCategoryLabel = (category: SubjectCategory) =>
+  SUBJECT_CATEGORIES.find((c) => c.value === category)?.label ?? category;
+
+function CategoryBadge({ category }: { category: SubjectCategory }) {
   const styles: Record<string, string> = {
     main: "bg-blue-100 text-blue-800 border-blue-200",
     minor: "bg-gray-100 text-gray-700 border-gray-200",
@@ -22,7 +26,7 @@ function CategoryBadge({ category }: { category: import("@/types").SubjectCatego
     <span
       className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${styles[category] ?? styles.minor}`}
     >
-      {label}
+      {getCategoryLabel(category)}
     </span>
   );
 }
@@ -33,6 +37,7 @@ export function SubjectsPage() {
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Subject | undefined>();
+  const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
@@ -58,6 +63,17 @@ export function SubjectsPage() {
     }
   });
 
+  const visible = sorted.filter((subject) =>
+    matchesSearch(search, [
+      subject.name,
+      getCategoryLabel(subject.category),
+      ...subject.grade_configs.flatMap((gc) => [
+        `Kl. ${gc.grade_level} Klasse ${gc.grade_level}`,
+        gc.category_override && getCategoryLabel(gc.category_override),
+      ]),
+    ]),
+  );
+
   useEffect(() => {
     loadData(fetch, fetchClasses);
   }, [fetch, fetchClasses]);
@@ -65,6 +81,8 @@ export function SubjectsPage() {
   const handleCreate = async (data: Parameters<typeof create>[0]) => {
     try {
       await create(data);
+      // Otherwise the search could hide the new entry
+      setSearch("");
       toast({ title: "Fach erstellt" });
     } catch (err) {
       toast({ variant: "destructive", title: "Fehler beim Erstellen", description: String(err) });
@@ -132,88 +150,87 @@ export function SubjectsPage() {
           </Button>
         </div>
       ) : (
-        <div className="rounded-lg border border-gray-200 overflow-hidden bg-white shadow-sm">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50 border-b border-gray-200">
-                <SortHeader
-                  label="Fach"
-                  sortKey="name"
-                  currentKey={sortKey}
-                  currentDir={sortDir}
-                  onSort={handleSort}
-                />
-                <SortHeader
-                  label="Klassenstufen"
-                  sortKey="grades"
-                  currentKey={sortKey}
-                  currentDir={sortDir}
-                  onSort={handleSort}
-                />
-                <SortHeader
-                  label="Kategorie"
-                  sortKey="category"
-                  currentKey={sortKey}
-                  currentDir={sortDir}
-                  onSort={handleSort}
-                />
-                <th className="p-3 w-24"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map((subject) => (
-                <tr
-                  key={subject.id}
-                  className="border-t hover:bg-blue-50/60 transition-colors cursor-default"
-                >
-                  <td className="p-3 font-medium">{subject.name}</td>
-                  <td className="p-3">
-                    <div className="flex gap-1 flex-wrap">
-                      {subject.grade_configs.map((gc) => (
-                        <Badge key={gc.grade_level} variant="secondary">
-                          Kl. {gc.grade_level}
-                          {gc.category_override && (
-                            <span className="ml-1 opacity-60">
-                              (
-                              {
-                                SUBJECT_CATEGORIES.find((c) => c.value === gc.category_override)
-                                  ?.label
-                              }
-                              )
-                            </span>
-                          )}
-                        </Badge>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="p-3">
-                    <CategoryBadge category={subject.category} />
-                  </td>
-                  <td className="p-3">
-                    <div className="flex gap-1 justify-end">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`${subject.name} bearbeiten`}
-                        onClick={() => openEdit(subject)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`${subject.name} löschen`}
-                        onClick={() => handleDelete(subject)}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </div>
-                  </td>
+        <>
+          <SearchField label="Suche nach Fach" value={search} onChange={setSearch} />
+          <div className="rounded-lg border border-gray-200 overflow-hidden bg-white shadow-sm">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-gray-50 border-b border-gray-200">
+                  <SortHeader
+                    label="Fach"
+                    sortKey="name"
+                    currentKey={sortKey}
+                    currentDir={sortDir}
+                    onSort={handleSort}
+                  />
+                  <SortHeader
+                    label="Klassenstufen"
+                    sortKey="grades"
+                    currentKey={sortKey}
+                    currentDir={sortDir}
+                    onSort={handleSort}
+                  />
+                  <SortHeader
+                    label="Kategorie"
+                    sortKey="category"
+                    currentKey={sortKey}
+                    currentDir={sortDir}
+                    onSort={handleSort}
+                  />
+                  <th className="p-3 w-24"></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {visible.length === 0 && <NoMatchesRow search={search} colSpan={4} />}
+                {visible.map((subject) => (
+                  <tr
+                    key={subject.id}
+                    className="border-t hover:bg-blue-50/60 transition-colors cursor-default"
+                  >
+                    <td className="p-3 font-medium">{subject.name}</td>
+                    <td className="p-3">
+                      <div className="flex gap-1 flex-wrap">
+                        {subject.grade_configs.map((gc) => (
+                          <Badge key={gc.grade_level} variant="secondary">
+                            Kl. {gc.grade_level}
+                            {gc.category_override && (
+                              <span className="ml-1 opacity-60">
+                                ({getCategoryLabel(gc.category_override)})
+                              </span>
+                            )}
+                          </Badge>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="p-3">
+                      <CategoryBadge category={subject.category} />
+                    </td>
+                    <td className="p-3">
+                      <div className="flex gap-1 justify-end">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`${subject.name} bearbeiten`}
+                          onClick={() => openEdit(subject)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`${subject.name} löschen`}
+                          onClick={() => handleDelete(subject)}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {/* Mounted anew each time, so that it starts without the previous input */}

@@ -272,6 +272,36 @@ describe("TeachersPage", () => {
     expect(firstColumn()).toEqual([abel, berg]);
   });
 
+  it("searches by name, abbreviation, class and duty", async () => {
+    const { classId } = await createConfig();
+    await db.createTeacher(
+      teacherData({
+        is_class_teacher: true,
+        own_class_id: classId,
+        additional_duty_name: "Beratung",
+        additional_duty_hours: 2,
+      }),
+    );
+    await db.createTeacher(
+      teacherData({
+        first_name: "Toni",
+        last_name: "Lindner",
+        abbreviation: "Li",
+        is_trainee: true,
+      }),
+    );
+    renderPage(<TeachersPage />);
+    const search = await screen.findByRole("searchbox", { name: "Suche nach Lehrkraft" });
+    for (const text of ["Abel, Kim", "kim abel", "ab", "1a", "beratung"]) {
+      await fill(search, text);
+      expect(firstColumn()).toEqual(["Abel, KimKL"]);
+    }
+    await fill(search, "LiV");
+    expect(firstColumn()).toEqual(["Lindner, ToniLiV"]);
+    await fill(search, "Kim Lindner");
+    expect(firstColumn()).toEqual(["Keine Treffer für „Kim Lindner“"]);
+  });
+
   it("reports if loading fails", async () => {
     vi.spyOn(db, "getTeachers").mockRejectedValue("gesperrt");
     renderPage(<TeachersPage />);
