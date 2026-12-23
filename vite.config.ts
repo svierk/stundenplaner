@@ -24,9 +24,6 @@ export default defineConfig(async () => ({
           ) {
             return "vendor";
           }
-          if (id.includes("/node_modules/xlsx/")) {
-            return "xlsx";
-          }
         },
       },
     },
