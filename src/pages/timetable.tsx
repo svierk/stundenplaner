@@ -35,6 +35,7 @@ import {
   TIMETABLE_FILE_EXTENSION,
 } from "@/utils/timetable-file";
 import {
+  countWeeklyHours,
   getClassEntries,
   getClassPlans,
   getExportFileName,
@@ -352,7 +353,7 @@ export function TimetablePage() {
             <>
               <Button
                 variant="outline"
-                title="Fächerverteilung und Hauptstundenplan als Excel-Datei exportieren"
+                title="Fächerverteilung, Hauptstundenplan, Lehrer- und Klassenplanung als Excel-Datei exportieren"
                 disabled={activeTimetable.entries.length === 0}
                 onClick={() => handleExportOverview(activeTimetable)}
               >
@@ -664,6 +665,7 @@ function TimetableGrid({
   onDragEnd?: () => void;
   cellDragState?: (day: Weekday, slot: number) => "source" | "valid-target" | null;
 }) {
+  const weeklyHours = countWeeklyHours(entries);
   // Pointer-based drag: bypasses WKWebView's HTML5 D&D interception
   const draggingRef = useRef(false);
   const ghostRef = useRef<HTMLDivElement | null>(null);
@@ -744,7 +746,12 @@ function TimetableGrid({
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
-        <CardTitle className="text-base">{title}</CardTitle>
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <CardTitle className="text-base">{title}</CardTitle>
+          <span className="whitespace-nowrap text-sm text-muted-foreground">
+            {weeklyHours} {weeklyHours === 1 ? "Wochenstunde" : "Wochenstunden"}
+          </span>
+        </div>
         <div className="flex">
           <ExportButtons
             subject={title}

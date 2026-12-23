@@ -49,13 +49,13 @@ const doubleStaffed: Partial<TimetableEntry> = {
 };
 
 describe("drawPlan", () => {
-  it("shows every parallel subject, the second teacher and the legend", () => {
+  it("shows every parallel subject and the second teacher, but nothing below the plan", () => {
     const lessons = ["Kath. Religion", "Philosophie", "Religion"].map((subject_name, i) =>
       makeEntry({ subject_id: i, subject_name }),
     );
     const timetable = makeTimetable([...lessons, makeEntry({ day: 2, ...doubleStaffed })]);
-    const texts = drawTexts(getClassPlans(timetable, classes)[0]).texts.map((t) => t.text);
-    expect(texts).toEqual(
+    const { texts } = drawTexts(getClassPlans(timetable, classes)[0]);
+    expect(texts.map((t) => t.text)).toEqual(
       expect.arrayContaining([
         "Stundenplan Klasse 1a",
         "Kath. Religion",
@@ -63,11 +63,10 @@ describe("drawPlan", () => {
         "Religion",
         "Deutsch",
         "+ Yı (H)",
-        "Ab = Kim Abel    Yı = Kim Yıldız",
-        "Grün: Doppelbesetzung",
-        "(H) Hospitation",
       ]),
     );
+    const lowest = texts.reduce((a, b) => (b.y > a.y ? b : a));
+    expect(lowest.text).toBe("6.");
   });
 
   it("names the classes and the first teacher in the plan of the second one", () => {

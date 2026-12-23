@@ -14,9 +14,6 @@ const MAX_SLOT_HEIGHT = 72;
 const TILE_GAP = 3;
 const TILE_PADDING = 5;
 const TILE_RADIUS = 4;
-const LEGEND_SIZE = 8;
-const LEGEND_LINE_HEIGHT = 12;
-const LEGEND_GAP = 14;
 const MIN_FONT_SIZE = 5;
 
 interface Box {
@@ -180,23 +177,6 @@ function drawTile(doc: jsPDF, parts: LessonPart[], tile: Box) {
   parts.forEach((part, i) => (isStacked ? drawStackedPart : drawPart)(doc, part, boxes[i]));
 }
 
-/** Breaks the legend between its entries. */
-function wrapLegend(doc: jsPDF, legend: string[][], maxWidth: number): string[] {
-  setTextStyle(doc, { size: LEGEND_SIZE, color: COLOR.muted });
-  return legend.flatMap((items) => {
-    const lines: string[] = [];
-    for (const item of items) {
-      const extended = lines.length > 0 ? `${lines[lines.length - 1]}    ${item}` : item;
-      if (lines.length > 0 && doc.getTextWidth(extended) <= maxWidth) {
-        lines[lines.length - 1] = extended;
-      } else {
-        lines.push(item);
-      }
-    }
-    return lines;
-  });
-}
-
 /** Draws a plan on the current page. */
 export function drawPlan(doc: jsPDF, plan: Plan) {
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -208,14 +188,11 @@ export function drawPlan(doc: jsPDF, plan: Plan) {
   const subtitle: Run = { text: getSubtitle(plan), size: 10, color: COLOR.muted };
   drawLine(doc, [subtitle], MARGIN, MARGIN + 31, width);
 
-  const legend = wrapLegend(doc, plan.legend, width);
-  const legendHeight =
-    legend.length > 0 ? LEGEND_GAP + (legend.length - 1) * LEGEND_LINE_HEIGHT + LEGEND_SIZE : 0;
   const lastSlot = getLastSlot(plan);
   const top = MARGIN + HEADER_HEIGHT;
   const slotHeight = Math.min(
     MAX_SLOT_HEIGHT,
-    (pageHeight - MARGIN - legendHeight - top - DAY_ROW_HEIGHT) / lastSlot,
+    (pageHeight - MARGIN - top - DAY_ROW_HEIGHT) / lastSlot,
   );
   const dayWidth = (width - SLOT_COLUMN_WIDTH) / WEEKDAYS.length;
   const dayX = (i: number) => MARGIN + SLOT_COLUMN_WIDTH + i * dayWidth;
@@ -263,16 +240,6 @@ export function drawPlan(doc: jsPDF, plan: Plan) {
       });
     });
   }
-
-  legend.forEach((text, i) =>
-    drawLine(
-      doc,
-      [{ text, size: LEGEND_SIZE, color: COLOR.muted }],
-      MARGIN,
-      bottom + LEGEND_GAP + i * LEGEND_LINE_HEIGHT,
-      width,
-    ),
-  );
 }
 
 /**

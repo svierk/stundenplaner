@@ -32,6 +32,8 @@ export interface CellStyle {
   percent?: boolean;
   /** Writes the text from bottom to top. */
   isVertical?: boolean;
+  /** Can be edited although the sheet is protected. */
+  isUnlocked?: boolean;
 }
 
 export interface Cell {
@@ -52,11 +54,12 @@ export interface Highlight {
   formula: string;
   fill: string;
   color: string;
+  bold?: boolean;
 }
 
 export interface Sheet {
   name: string;
-  /** Widths in characters, starting at the first column. */
+  /** Widths in characters, starting at the first column. 0 hides the column. */
   columnWidths: number[];
   /** Heights in points, starting at the first row. */
   rowHeights: number[];
@@ -69,6 +72,9 @@ export interface Sheet {
   dropdowns?: { ranges: string[]; source: string }[];
   highlights?: Highlight[];
   paper?: "a4" | "a3";
+  /** Protects the cells against accidental changes. There is no password. */
+  isProtected?: boolean;
+  isHidden?: boolean;
 }
 
 const FONT_NAME = "Calibri";
@@ -159,18 +165,19 @@ class StyleSheet {
     const alignment =
       `<alignment horizontal="${style.align ?? "left"}" vertical="${style.valign ?? "center"}"` +
       `${style.wrap ? ' wrapText="1"' : ""}${style.shrink ? ' shrinkToFit="1"' : ""}` +
-      `${style.isVertical ? ' textRotation="90"' : ""}/>`;
+      `${style.isVertical ? ' textRotation="90"' : ""}/>` +
+      (style.isUnlocked ? '<protection locked="0"/>' : "");
     return indexOf(
       this.formats,
       `<xf numFmtId="${style.percent ? 9 : 0}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0" ` +
-        `applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${alignment}</xf>`,
+        `applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1" applyProtection="1">${alignment}</xf>`,
     );
   }
 
-  addHighlight({ fill, color }: Highlight): number {
+  addHighlight({ fill, color, bold }: Highlight): number {
     return indexOf(
       this.highlights,
-      `<dxf><font><b/><color rgb="FF${color}"/></font>` +
+      `<dxf><font>${bold ? "<b/>" : ""}<color rgb="FF${color}"/></font>` +
         `<fill><patternFill patternType="solid"><bgColor rgb="FF${fill}"/></patternFill></fill></dxf>`,
     );
   }
@@ -239,7 +246,10 @@ function sheetXml(
   }
 
   const colsXml = sheet.columnWidths
-    .map((width, i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`)
+    .map(
+      (width, i) =>
+        `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"${width === 0 ? ' hidden="1"' : ""}/>`,
+    )
     .join("");
   const rowsXml = sheet.rowHeights
     .map((height, i) => {
@@ -276,6 +286,7 @@ function sheetXml(
     '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
     `<sheetViews><sheetView showGridLines="0"${isFirst ? ' tabSelected="1"' : ""} workbookViewId="0">${paneXml}</sheetView></sheetViews>` +
     `<cols>${colsXml}</cols><sheetData>${rowsXml}</sheetData>` +
+    (sheet.isProtected ? '<sheetProtection sheet="1" objects="1" scenarios="1"/>' : "") +
     (sheet.autoFilter ? `<autoFilter ref="${sheet.autoFilter}"/>` : "") +
     (merges.length > 0
       ? `<mergeCells count="${merges.length}">${merges.join("")}</mergeCells>`
@@ -334,9 +345,14 @@ export function writeWorkbook(
     "xl/workbook.xml":
       `${XML_HEADER}<workbook xmlns="${NS_MAIN}" xmlns:r="${NS_REL}"><sheets>` +
       names
-        .map((n, i) => `<sheet name="${escapeXml(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
+        .map(
+          (n, i) =>
+            `<sheet name="${escapeXml(n)}" sheetId="${i + 1}"${sheets[i].isHidden ? ' state="hidden"' : ""} r:id="rId${i + 1}"/>`,
+        )
         .join("") +
-      `</sheets>${definedNamesXml ? `<definedNames>${definedNamesXml}</definedNames>` : ""}</workbook>`,
+      `</sheets>${definedNamesXml ? `<definedNames>${definedNamesXml}</definedNames>` : ""}` +
+      // The results in the file are only for viewers that cannot calculate
+      '<calcPr fullCalcOnLoad="1"/></workbook>',
     "xl/_rels/workbook.xml.rels":
       `${XML_HEADER}<Relationships xmlns="${NS_PACKAGE_REL}">` +
       sheets

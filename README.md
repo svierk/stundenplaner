@@ -23,7 +23,7 @@ Eine Desktop-Anwendung zur automatischen Erstellung von Wochenstundenplänen fü
   - Minimierung von Freistunden im Klassenprogramm
   - Alle Regeln im Detail: [Regelwerk](docs/scheduling-rules.md)
 - **Excel- und PDF-Export** – Stundenpläne aller Klassen oder aller Lehrkräfte in einer Datei (ein Tabellenblatt oder eine Seite pro Plan, in Excel bei den Lehrkräften zusätzlich eine Auslastungsübersicht) sowie einzelne Pläne zum Verteilen; Darstellung wie in der App, jeder Plan passt auf eine A4-Seite im Querformat
-- **Gesamtübersicht in Excel** – Fächerverteilung mit Stundenkonto der Lehrkräfte und Hauptstundenplan mit allen Klassen nebeneinander, zum Weiterarbeiten mit Formeln, Auswahllisten, Filter und farbiger Hervorhebung
+- **Gesamtübersicht in Excel** – Fächerverteilung mit Stundenkonto der Lehrkräfte, Hauptstundenplan mit allen Klassen nebeneinander sowie Lehrer- und Klassenplanung mit dem Plan der jeweils ausgewählten Lehrkraft oder Klasse, zum Weiterarbeiten mit Formeln, Auswahllisten, Filter und farbiger Hervorhebung
 - **Stundenpläne verwalten und teilen** – Stundenpläne umbenennen, löschen und als Datei an ein anderes Gerät weitergeben; der Import legt fehlende Klassen, Fächer und Lehrkräfte an und lässt vorhandene unverändert
 - **Datenbankimport/-export** – Vollständige SQLite-Datenbanksicherung und -wiederherstellung
 
