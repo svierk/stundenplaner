@@ -134,7 +134,8 @@ stundenplaner/
 ├── src-tauri/                    # Rust/Tauri-Backend
 │   ├── src/
 │   │   ├── lib.rs                # Tauri-App-Setup & Plugin-Registrierung
-│   │   └── db.rs                 # DB-Migrationen & Import/Export-Befehle
+│   │   ├── backup.rs             # Import/Export der Datenbank
+│   │   └── db.rs                 # DB-Migrationen
 │   ├── Cargo.toml
 │   └── tauri.conf.json
 └── package.json

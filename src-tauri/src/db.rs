@@ -1,12 +1,9 @@
 use std::collections::HashMap;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use sqlx::migrate::{Migration as SqlxMigration, MigrationType};
 use sqlx::sqlite::SqliteConnectOptions;
 use sqlx::{Connection, SqlSafeStr, SqliteConnection};
-use tauri::AppHandle;
-use tauri::Manager;
 use tauri_plugin_sql::{Migration, MigrationKind};
 
 pub fn get_migrations() -> Vec<Migration> {
@@ -388,41 +385,15 @@ pub async fn reconcile_migrations(db_path: &Path) -> Result<(), sqlx::Error> {
     conn.close().await
 }
 
-fn get_db_path(app: &AppHandle) -> Result<PathBuf, String> {
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?;
-    Ok(data_dir.join("stundenplaner.db"))
-}
-
-#[tauri::command]
-pub async fn export_database(app: AppHandle, dest_path: String) -> Result<(), String> {
-    let db_path = get_db_path(&app)?;
-    fs::copy(&db_path, &dest_path).map_err(|e| format!("Export failed: {e}"))?;
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn import_database(app: AppHandle, src_path: String) -> Result<(), String> {
-    let db_path = get_db_path(&app)?;
-    fs::copy(&src_path, &db_path).map_err(|e| format!("Import failed: {e}"))?;
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn save_file(path: String, data: Vec<u8>) -> Result<(), String> {
-    fs::write(&path, &data).map_err(|e| format!("Fehler beim Speichern: {e}"))?;
-    Ok(())
-}
-
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use sqlx::migrate::Migrator;
     use std::borrow::Cow;
+    use std::fs;
+    use std::path::PathBuf;
 
-    async fn migrate(conn: &mut SqliteConnection, up_to: i64) -> Result<(), sqlx::migrate::MigrateError> {
+    pub async fn migrate(conn: &mut SqliteConnection, up_to: i64) -> Result<(), sqlx::migrate::MigrateError> {
         let migrations: Vec<SqlxMigration> = get_migrations()
             .into_iter()
             .filter(|m| m.version <= up_to)

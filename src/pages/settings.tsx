@@ -77,14 +77,18 @@ export function SettingsPage() {
       filters: [{ name: "SQLite Datenbank", extensions: ["db"] }],
     });
     if (!selected) return;
-    if (!confirm("Achtung: Der Import überschreibt alle aktuellen Daten. Möchten Sie fortfahren?"))
+    if (
+      !confirm(
+        "Achtung: Der Import überschreibt alle aktuellen Daten. Die App startet danach neu. Möchten Sie fortfahren?",
+      )
+    )
       return;
     setImporting(true);
     try {
       await invoke("import_database", { srcPath: selected });
       toast({
         title: "Import erfolgreich",
-        description: "Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.",
+        description: "Die App startet neu.",
       });
     } catch (err) {
       toast({ variant: "destructive", title: "Import fehlgeschlagen", description: String(err) });

@@ -1,15 +1,20 @@
 
+mod backup;
 mod db;
 
 use tauri::plugin::{Builder as PluginBuilder, TauriPlugin};
-use tauri::{Manager, Runtime};
+use tauri::Runtime;
 
-/// Repairs the migration history before the SQL plugin opens the database. Runs as a
-/// plugin because plugins are initialised before any window can access the database.
-fn reconcile_plugin<R: Runtime>() -> TauriPlugin<R> {
-    PluginBuilder::new("reconcile-migrations")
+/// Applies an import and repairs the migration history before the SQL plugin opens the
+/// database. Runs as a plugin because plugins are initialised before any window can access
+/// the database.
+fn prepare_database_plugin<R: Runtime>() -> TauriPlugin<R> {
+    PluginBuilder::new("prepare-database")
         .setup(|app, _| {
-            let db_path = app.path().app_config_dir()?.join("stundenplaner.db");
+            let db_path = backup::get_db_path(app)?;
+            if let Err(e) = tauri::async_runtime::block_on(backup::apply_import(&db_path)) {
+                eprintln!("Could not apply the imported database: {e}");
+            }
             if let Err(e) = tauri::async_runtime::block_on(db::reconcile_migrations(&db_path)) {
                 eprintln!("Could not reconcile database migrations: {e}");
             }
@@ -26,16 +31,16 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(reconcile_plugin())
+        .plugin(prepare_database_plugin())
         .plugin(
             tauri_plugin_sql::Builder::default()
                 .add_migrations("sqlite:stundenplaner.db", migrations)
                 .build(),
         )
         .invoke_handler(tauri::generate_handler![
-            db::export_database,
-            db::import_database,
-            db::save_file,
+            backup::export_database,
+            backup::import_database,
+            backup::save_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
