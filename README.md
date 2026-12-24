@@ -1,4 +1,4 @@
-# 🏫 Stundenplaner
+# <img src="./src-tauri/icons/icon.svg" alt="" width="36" align="top"> Stundenplaner
 
 [![Validation](https://github.com/svierk/stundenplaner/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/svierk/stundenplaner/actions/workflows/ci.yml)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=svierk_stundenplaner&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=svierk_stundenplaner)
