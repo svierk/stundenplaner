@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { confirm } from "@tauri-apps/plugin-dialog";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as db from "@/services/database";
 import { useClassStore } from "@/stores/class-store";
@@ -15,7 +16,7 @@ import { TimetablePage } from "./timetable";
 
 vi.mock("@tauri-apps/plugin-sql", () => import("@/test/memory-database"));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ confirm: vi.fn(), open: vi.fn(), save: vi.fn() }));
 vi.mock("@tauri-apps/plugin-fs", () => ({ readTextFile: vi.fn() }));
 
 const classData = (name: string) => ({ name, grade_level: 1 as const, allow_free_periods: true });
@@ -23,6 +24,7 @@ const active = () => useTimetableStore.getState().activeTimetable;
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  vi.mocked(confirm).mockReset();
   clearDatabase();
   useSubjectStore.setState({ subjects: [] });
   useTeacherStore.setState({ teachers: [] });
@@ -151,7 +153,7 @@ describe("a saved timetable", () => {
   });
 
   it("deletes the shown timetable only after a confirmation", async () => {
-    vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    vi.mocked(confirm).mockResolvedValueOnce(false).mockResolvedValue(true);
     vi.spyOn(db, "deleteTimetable").mockRejectedValueOnce("gesperrt");
     await showTimetable();
     await clickButton("Löschen");

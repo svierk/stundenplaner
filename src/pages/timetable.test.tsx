@@ -1,13 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
-import { open, save } from "@tauri-apps/plugin-dialog";
+import { confirm, open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile } from "@tauri-apps/plugin-fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useClassStore } from "@/stores/class-store";
 import { useTeacherStore } from "@/stores/teacher-store";
 import { useTimetableStore } from "@/stores/timetable-store";
-import type { SchoolClass, Teacher, Timetable } from "@/types";
+import { subjectData, teacherData } from "@/test/form-data";
+import type { SchoolClass, Subject, Teacher, Timetable } from "@/types";
 import { renameTimetable } from "@/services/database";
 import { importTimetable } from "@/services/timetable-import";
 import { exportClassPlans, exportTeacherPlans } from "@/utils/excel-export";
@@ -17,7 +18,7 @@ import { createTimetableFile } from "@/utils/timetable-file";
 import { TimetablePage } from "./timetable";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ confirm: vi.fn(), open: vi.fn(), save: vi.fn() }));
 vi.mock("@tauri-apps/plugin-fs", () => ({ readTextFile: vi.fn() }));
 vi.mock("@/services/timetable-import", () => ({ importTimetable: vi.fn() }));
 vi.mock("@/services/database", () => ({
@@ -169,6 +170,23 @@ describe("TimetablePage", () => {
     it("imports under a new name if the name is taken", async () => {
       await importFile(createTimetableFile(plan, config));
       expect(vi.mocked(importTimetable).mock.lastCall?.[2]).toBe("Plan (importiert)");
+    });
+
+    it("asks first if the import adds something", async () => {
+      vi.mocked(confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      const file = createTimetableFile(
+        { ...timetable, entries: [timetable.entries[0]] },
+        {
+          classes: [{ id: 1, name: "3c", grade_level: 3 }] as SchoolClass[],
+          subjects: [{ ...subjectData(), id: 1, created_at: "" } as Subject],
+          teachers: [{ ...teacherData(), id: 1, created_at: "" }],
+        },
+      );
+      await importFile(file);
+      expect(vi.mocked(confirm).mock.lastCall?.[0]).toContain("Neue Klassen: 3c");
+      expect(importTimetable).not.toHaveBeenCalled();
+      await importFile(file);
+      expect(importTimetable).toHaveBeenCalledOnce();
     });
 
     it("rejects other files", async () => {

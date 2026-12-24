@@ -1,5 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { confirm } from "@tauri-apps/plugin-dialog";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as db from "@/services/database";
 import { useClassStore } from "@/stores/class-store";
@@ -15,6 +16,7 @@ import {
 } from "@/test/render-page";
 import { ClassesPage } from "./classes";
 
+vi.mock("@tauri-apps/plugin-dialog", () => ({ confirm: vi.fn() }));
 vi.mock("@tauri-apps/plugin-sql", () => import("@/test/memory-database"));
 
 const nameInput = () => screen.getByPlaceholderText("z.B. 3a");
@@ -22,6 +24,7 @@ const nameInput = () => screen.getByPlaceholderText("z.B. 3a");
 describe("ClassesPage", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(confirm).mockReset();
     clearDatabase();
     useClassStore.setState({ classes: [] });
   });
@@ -95,10 +98,13 @@ describe("ClassesPage", () => {
 
   it("deletes a class only after a confirmation", async () => {
     await createClasses();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    vi.mocked(confirm).mockResolvedValueOnce(false).mockResolvedValue(true);
     renderPage(<ClassesPage />);
     await clickButton("1a löschen");
-    expect(confirm).toHaveBeenCalledWith('Klasse "1a" wirklich löschen?');
+    expect(confirm).toHaveBeenCalledWith(
+      'Klasse "1a" wirklich löschen?',
+      expect.objectContaining({ okLabel: "Löschen", cancelLabel: "Abbrechen" }),
+    );
     expect(firstColumn()).toEqual(["1a", "2a"]);
     await clickButton("1a löschen");
     expect(await screen.findByText("Klasse gelöscht")).toBeVisible();
@@ -108,6 +114,19 @@ describe("ClassesPage", () => {
     await clickButton("2a löschen");
     expect(await screen.findByText("Fehler beim Löschen")).toBeVisible();
     expect(firstColumn()).toEqual(["2a"]);
+  });
+
+  it("deletes nothing while the question is open", async () => {
+    await createClasses();
+    const remove = vi.spyOn(db, "deleteClass");
+    let answer = (_: boolean) => {};
+    vi.mocked(confirm).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    renderPage(<ClassesPage />);
+    await clickButton("1a löschen");
+    expect(confirm).toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    answer(true);
+    expect(await screen.findByText("Klasse gelöscht")).toBeVisible();
   });
 
   it("sorts by every column", async () => {

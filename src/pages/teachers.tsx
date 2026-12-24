@@ -7,6 +7,7 @@ import { useTeacherStore } from "@/stores/teacher-store";
 import { useSubjectStore } from "@/stores/subject-store";
 import { useClassStore } from "@/stores/class-store";
 import { useToast } from "@/hooks/use-toast";
+import { confirmAction } from "@/utils/confirm-action";
 import { loadData } from "@/utils/load-data";
 import { NoMatchesRow, SearchField } from "@/components/ui/search-field";
 import { SortHeader } from "@/components/ui/sort-header";
@@ -50,9 +51,14 @@ export function TeachersPage() {
   };
 
   const handleDelete = async (teacher: Teacher) => {
-    if (!confirm(`Lehrkraft "${teacher.first_name} ${teacher.last_name}" wirklich löschen?`))
-      return;
     try {
+      if (
+        !(await confirmAction(
+          `Lehrkraft "${teacher.first_name} ${teacher.last_name}" wirklich löschen?`,
+          "Löschen",
+        ))
+      )
+        return;
       await remove(teacher.id);
       toast({ title: "Lehrkraft gelöscht" });
     } catch (err) {

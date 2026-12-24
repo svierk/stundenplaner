@@ -6,6 +6,7 @@ import { ClassForm } from "@/components/classes/class-form";
 import { useClassStore } from "@/stores/class-store";
 import { useTeacherStore } from "@/stores/teacher-store";
 import { useToast } from "@/hooks/use-toast";
+import { confirmAction } from "@/utils/confirm-action";
 import { loadData } from "@/utils/load-data";
 import { NoMatchesRow, SearchField } from "@/components/ui/search-field";
 import { SortHeader } from "@/components/ui/sort-header";
@@ -89,8 +90,8 @@ export function ClassesPage() {
   };
 
   const handleDelete = async (cls: SchoolClass) => {
-    if (!confirm(`Klasse "${cls.name}" wirklich löschen?`)) return;
     try {
+      if (!(await confirmAction(`Klasse "${cls.name}" wirklich löschen?`, "Löschen"))) return;
       await remove(cls.id);
       toast({ title: "Klasse gelöscht" });
     } catch (err) {

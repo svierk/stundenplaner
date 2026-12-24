@@ -1,5 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { confirm } from "@tauri-apps/plugin-dialog";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as db from "@/services/database";
 import { useClassStore } from "@/stores/class-store";
@@ -16,6 +17,7 @@ import {
 } from "@/test/render-page";
 import { SubjectsPage } from "./subjects";
 
+vi.mock("@tauri-apps/plugin-dialog", () => ({ confirm: vi.fn() }));
 vi.mock("@tauri-apps/plugin-sql", () => import("@/test/memory-database"));
 
 const nameInput = () => screen.getByPlaceholderText("z.B. Deutsch");
@@ -27,6 +29,7 @@ const clickIn = (label: RegExp, name: string) =>
 describe("SubjectsPage", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(confirm).mockReset();
     clearDatabase();
     useSubjectStore.setState({ subjects: [] });
     useClassStore.setState({ classes: [] });
@@ -179,7 +182,7 @@ describe("SubjectsPage", () => {
 
   it("deletes a subject only after a confirmation", async () => {
     await db.createSubject(subjectData());
-    vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    vi.mocked(confirm).mockResolvedValueOnce(false).mockResolvedValue(true);
     const remove = vi.spyOn(db, "deleteSubject").mockRejectedValueOnce("gesperrt");
     renderPage(<SubjectsPage />);
     await clickButton("Deutsch löschen");

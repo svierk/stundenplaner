@@ -25,6 +25,7 @@ import { useClassStore } from "@/stores/class-store";
 import { useTimetableStore } from "@/stores/timetable-store";
 import { useGradeLevelStore } from "@/stores/grade-level-store";
 import { useToast } from "@/hooks/use-toast";
+import { confirmAction } from "@/utils/confirm-action";
 import { loadData } from "@/utils/load-data";
 import { generateTimetable } from "@/utils/scheduler";
 import { importTimetable } from "@/services/timetable-import";
@@ -230,8 +231,9 @@ export function TimetablePage() {
   };
 
   const handleDelete = async (timetable: Timetable) => {
-    if (!confirm(`Stundenplan "${timetable.name}" wirklich löschen?`)) return;
     try {
+      const question = `Stundenplan "${timetable.name}" wirklich löschen?`;
+      if (!(await confirmAction(question, "Löschen"))) return;
       await remove(timetable.id);
       toast({ title: "Stundenplan gelöscht" });
     } catch (err) {
@@ -288,7 +290,10 @@ export function TimetablePage() {
       const notes = describeImport(file, local);
       if (
         notes.length > 0 &&
-        !confirm(`Stundenplan "${file.name}" importieren?\n\n${notes.join("\n\n")}`)
+        !(await confirmAction(
+          `Stundenplan "${file.name}" importieren?\n\n${notes.join("\n\n")}`,
+          "Importieren",
+        ))
       )
         return;
       const isNameTaken = timetables.some((t) => t.name === file.name);
