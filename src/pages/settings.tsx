@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { loadData } from "@/utils/load-data";
 import { GRADE_LEVELS } from "@/types";
 import type { GradeLevelConfig } from "@/types";
+import { version } from "../../package.json";
 
 export function SettingsPage() {
   const { toast } = useToast();
@@ -210,7 +211,7 @@ export function SettingsPage() {
           <p>
             <strong>Stundenplaner</strong> – Dynamischer Stundenplan-Generator für Grundschulen
           </p>
-          <p>Version: 0.1.0</p>
+          <p>Version: {version}</p>
           <p>Läuft vollständig lokal, ohne Cloud- oder Netzwerkabhängigkeiten.</p>
         </CardContent>
       </Card>

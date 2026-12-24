@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as db from "@/services/database";
 import { subjectData, teacherData } from "@/test/form-data";
 import { clearDatabase } from "@/test/memory-database";
+import { version } from "../package.json";
 import App from "./App";
 
 vi.mock("@tauri-apps/plugin-sql", () => import("@/test/memory-database"));
@@ -32,6 +33,13 @@ describe("App", () => {
       await openPage(name);
       expect(await screen.findByRole("heading", { level: 1, name })).toBeVisible();
     }
+  });
+
+  it("shows the version of the app", async () => {
+    render(<App />);
+    await openPage("Einstellungen");
+    expect(await screen.findByText(`Version: ${version}`)).toBeVisible();
+    expect(screen.getByText(`v${version}`)).toBeVisible();
   });
 
   it("counts the data on the dashboard", async () => {
