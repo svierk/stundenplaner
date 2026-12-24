@@ -13,6 +13,19 @@ export function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
+/** The first rank that differs decides, lower ones come first. */
+export function compareRanks(a: number[], b: number[]): number {
+  const i = a.findIndex((rank, k) => rank !== b[k]);
+  return i < 0 ? 0 : a[i] - b[i];
+}
+
+export function sortByRanks<T>(items: T[], getRanks: (item: T) => number[]): T[] {
+  return items
+    .map((item) => ({ item, ranks: getRanks(item) }))
+    .sort((a, b) => compareRanks(a.ranks, b.ranks))
+    .map(({ item }) => item);
+}
+
 export function effectiveHours(teacher: Teacher): number {
   return Math.max(0, teacher.hours_per_week - teacher.additional_duty_hours);
 }
@@ -50,6 +63,14 @@ export function isTeacherAvailableAtSlot(teacher: Teacher, slot: number): boolea
   if (!teacher.has_free_slots) return true;
   return !teacher.free_slots.includes(slot);
 }
+
+/** Whether the teacher works at that time at all, no matter if a lesson is already planned. */
+export function isTeacherPresent(teacher: Teacher, day: Weekday, slot: number): boolean {
+  return isTeacherAvailableOnDay(teacher, day) && isTeacherAvailableAtSlot(teacher, slot);
+}
+
+/** One teacher teaches the subject to several classes at the same time. */
+export const isCoupled = (subject: Subject) => subject.coupled_class_ids.length > 0;
 
 export function getSubjectAllowedDays(subject: Subject): Weekday[] {
   return subject.allowed_days.length > 0 ? subject.allowed_days : ([1, 2, 3, 4, 5] as Weekday[]);

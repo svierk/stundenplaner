@@ -7,7 +7,7 @@ export const TILE_HEIGHT = "h-[3.25rem]";
  * Content of a timetable cell. One or two subjects stand side by side with two lines each,
  * three or more share the same height with one line each.
  */
-export function LessonTile({ parts }: { parts: LessonPart[] }) {
+export function LessonTile({ parts }: Readonly<{ parts: LessonPart[] }>) {
   const isStacked = parts.length > 2;
   return (
     <div
@@ -19,9 +19,9 @@ export function LessonTile({ parts }: { parts: LessonPart[] }) {
           : "border-primary/20 divide-primary/20"
       }`}
     >
-      {parts.map((part, i) => (
+      {parts.map((part) => (
         <div
-          key={i}
+          key={part.tooltip}
           title={part.tooltip}
           className={`flex min-h-0 min-w-0 flex-1 px-1.5 ${
             isStacked ? "items-center justify-between gap-1" : "flex-col justify-center"

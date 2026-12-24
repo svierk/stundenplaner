@@ -8,6 +8,7 @@ import { useTeacherStore } from "@/stores/teacher-store";
 import { useToast } from "@/hooks/use-toast";
 import { confirmAction } from "@/utils/confirm-action";
 import { loadData } from "@/utils/load-data";
+import { ListState } from "@/components/ui/list-state";
 import { NoMatchesRow, SearchField } from "@/components/ui/search-field";
 import { SortHeader } from "@/components/ui/sort-header";
 import { matchesSearch } from "@/utils/search";
@@ -124,104 +125,96 @@ export function ClassesPage() {
         </Button>
       </div>
 
-      {loading ? (
-        <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">
-          Laden...
-        </div>
-      ) : classes.length === 0 ? (
-        <div className="flex flex-col items-center justify-center h-48 gap-3 text-gray-400 border border-gray-200 rounded-lg bg-white">
-          <GraduationCap className="h-8 w-8 opacity-30" />
-          <p className="text-sm">Noch keine Klassen angelegt</p>
-          <Button variant="outline" size="sm" onClick={() => setDialogOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Erste Klasse anlegen
-          </Button>
-        </div>
-      ) : (
-        <>
-          <SearchField label="Suche nach Klasse" value={search} onChange={setSearch} />
-          <div className="rounded-lg border border-gray-200 overflow-hidden bg-white shadow-sm">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-gray-50 border-b border-gray-200">
-                  <SortHeader
-                    label="Klasse"
-                    sortKey="name"
-                    currentKey={sortKey}
-                    currentDir={sortDir}
-                    onSort={handleSort}
-                  />
-                  <SortHeader
-                    label="Klassenleitung"
-                    sortKey="teacher"
-                    currentKey={sortKey}
-                    currentDir={sortDir}
-                    onSort={handleSort}
-                  />
-                  <SortHeader
-                    label="Stufe"
-                    sortKey="grade"
-                    currentKey={sortKey}
-                    currentDir={sortDir}
-                    onSort={handleSort}
-                  />
-                  <SortHeader
-                    label="Freistunden"
-                    sortKey="free"
-                    currentKey={sortKey}
-                    currentDir={sortDir}
-                    onSort={handleSort}
-                  />
-                  <th className="p-3 w-24"></th>
+      <ListState
+        loading={loading}
+        isEmpty={classes.length === 0}
+        icon={GraduationCap}
+        emptyText="Noch keine Klassen angelegt"
+        createLabel="Erste Klasse anlegen"
+        onCreate={() => setDialogOpen(true)}
+      >
+        <SearchField label="Suche nach Klasse" value={search} onChange={setSearch} />
+        <div className="rounded-lg border border-gray-200 overflow-hidden bg-white shadow-sm">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-gray-50 border-b border-gray-200">
+                <SortHeader
+                  label="Klasse"
+                  sortKey="name"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortHeader
+                  label="Klassenleitung"
+                  sortKey="teacher"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortHeader
+                  label="Stufe"
+                  sortKey="grade"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortHeader
+                  label="Freistunden"
+                  sortKey="free"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <th className="p-3 w-24"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.length === 0 && <NoMatchesRow search={search} colSpan={5} />}
+              {visible.map((cls) => (
+                <tr
+                  key={cls.id}
+                  className="border-t hover:bg-blue-50/60 transition-colors cursor-default"
+                >
+                  <td className="p-3 font-medium">{cls.name}</td>
+                  <td className="p-3 text-muted-foreground">
+                    {(() => {
+                      const t = teacherOf(cls);
+                      return t ? `${t.last_name}, ${t.first_name}` : "–";
+                    })()}
+                  </td>
+                  <td className="p-3">
+                    <Badge variant="secondary">Klasse {cls.grade_level}</Badge>
+                  </td>
+                  <td className="p-3 text-muted-foreground">
+                    {cls.allow_free_periods ? "Ja" : "Nein"}
+                  </td>
+                  <td className="p-3">
+                    <div className="flex gap-1 justify-end">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`${cls.name} bearbeiten`}
+                        onClick={() => openEdit(cls)}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`${cls.name} löschen`}
+                        onClick={() => handleDelete(cls)}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {visible.length === 0 && <NoMatchesRow search={search} colSpan={5} />}
-                {visible.map((cls) => (
-                  <tr
-                    key={cls.id}
-                    className="border-t hover:bg-blue-50/60 transition-colors cursor-default"
-                  >
-                    <td className="p-3 font-medium">{cls.name}</td>
-                    <td className="p-3 text-muted-foreground">
-                      {(() => {
-                        const t = teacherOf(cls);
-                        return t ? `${t.last_name}, ${t.first_name}` : "–";
-                      })()}
-                    </td>
-                    <td className="p-3">
-                      <Badge variant="secondary">Klasse {cls.grade_level}</Badge>
-                    </td>
-                    <td className="p-3 text-muted-foreground">
-                      {cls.allow_free_periods ? "Ja" : "Nein"}
-                    </td>
-                    <td className="p-3">
-                      <div className="flex gap-1 justify-end">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`${cls.name} bearbeiten`}
-                          onClick={() => openEdit(cls)}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`${cls.name} löschen`}
-                          onClick={() => handleDelete(cls)}
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </ListState>
 
       {/* Mounted anew each time, so that it starts without the previous input */}
       {dialogOpen && (

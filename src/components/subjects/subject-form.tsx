@@ -48,7 +48,7 @@ export function SubjectForm({
   initial,
   allSubjects,
   allClasses,
-}: SubjectFormProps) {
+}: Readonly<SubjectFormProps>) {
   const [name, setName] = useState(initial?.name ?? "");
   const [category, setCategory] = useState<SubjectCategory>(initial?.category ?? "minor");
   const [gradeConfigs, setGradeConfigs] = useState(
@@ -429,9 +429,8 @@ export function SubjectForm({
             {/* Option A – klassenübergreifend, selbe Lehrkraft (Fall 2 & 3) */}
             <div className="space-y-1.5">
               <Label className="text-sm">
-                Wird für folgende Klassen gleichzeitig von derselben Lehrkraft unterrichtet
+                Wird für folgende Klassen gleichzeitig von derselben Lehrkraft unterrichtet{" "}
                 <span className="text-muted-foreground font-normal">
-                  {" "}
                   (leer = kein gemeinsamer Unterricht)
                 </span>
               </Label>
@@ -458,9 +457,8 @@ export function SubjectForm({
             {/* Option B – parallele Partnerfächer pro Klasse (Fall 1 & 3) */}
             <div className="space-y-1.5">
               <Label className="text-sm">
-                Findet parallel zu folgenden Fächern statt (pro Klasse, eigene Lehrkraft)
+                Findet parallel zu folgenden Fächern statt (pro Klasse, eigene Lehrkraft){" "}
                 <span className="text-muted-foreground font-normal">
-                  {" "}
                   (Pflichtbedingung, Mehrfachauswahl möglich)
                 </span>
               </Label>

@@ -8,8 +8,15 @@ interface SortHeaderProps {
   onSort: (key: string) => void;
 }
 
-export function SortHeader({ label, sortKey, currentKey, currentDir, onSort }: SortHeaderProps) {
-  const active = currentKey === sortKey;
+export function SortHeader({
+  label,
+  sortKey,
+  currentKey,
+  currentDir,
+  onSort,
+}: Readonly<SortHeaderProps>) {
+  const isActive = currentKey === sortKey;
+  const ActiveIcon = currentDir === "asc" ? ChevronUp : ChevronDown;
   return (
     <th
       className="text-left p-3 font-medium cursor-pointer select-none hover:bg-gray-100 transition-colors"
@@ -17,12 +24,8 @@ export function SortHeader({ label, sortKey, currentKey, currentDir, onSort }: S
     >
       <span className="flex items-center gap-1">
         {label}
-        {active ? (
-          currentDir === "asc" ? (
-            <ChevronUp className="h-3.5 w-3.5 text-primary" />
-          ) : (
-            <ChevronDown className="h-3.5 w-3.5 text-primary" />
-          )
+        {isActive ? (
+          <ActiveIcon className="h-3.5 w-3.5 text-primary" />
         ) : (
           <ChevronsUpDown className="h-3.5 w-3.5 text-gray-400 opacity-60" />
         )}

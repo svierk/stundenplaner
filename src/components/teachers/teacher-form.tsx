@@ -27,6 +27,7 @@ import type {
   TrainingSubjectConfig,
 } from "@/types";
 import { WEEKDAYS } from "@/types";
+import { emptyTrainingConfig, getTrainingErrors, TRAINING_SUBJECT_TITLES } from "./training";
 
 interface TeacherFormProps {
   onClose: () => void;
@@ -37,29 +38,17 @@ interface TeacherFormProps {
   teachers: Teacher[];
 }
 
-function emptyTrainingConfig(): TrainingSubjectConfig {
-  return {
-    subject_id: 0,
-    mentor_teacher_id: null,
-    substitute_teacher_id: null,
-    independent_hours: 1,
-    observation_hours: 0,
-    guided_hours: 0,
-    independent_class_ids: [],
-  };
-}
-
 function AllowedSubjectSelect({
   subjects,
   classes,
   allowed,
   onChange,
-}: {
+}: Readonly<{
   subjects: Subject[];
   classes: SchoolClass[];
   allowed: AllowedSubjectEntry[];
   onChange: (entries: AllowedSubjectEntry[]) => void;
-}) {
+}>) {
   const toggleSubject = (id: number) => {
     if (allowed.some((a) => a.subject_id === id)) {
       onChange(allowed.filter((a) => a.subject_id !== id));
@@ -135,11 +124,11 @@ function ForbiddenSubjectSelect({
   subjects,
   selected,
   onChange,
-}: {
+}: Readonly<{
   subjects: Subject[];
   selected: number[];
   onChange: (ids: number[]) => void;
-}) {
+}>) {
   const toggle = (id: number) =>
     onChange(selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id]);
 
@@ -173,7 +162,7 @@ function TrainingSubjectConfigEditor({
   mentorCandidates,
   otherSubjectId,
   onChange,
-}: {
+}: Readonly<{
   title: string;
   config: TrainingSubjectConfig;
   subjects: Subject[];
@@ -181,7 +170,7 @@ function TrainingSubjectConfigEditor({
   mentorCandidates: Teacher[];
   otherSubjectId: number;
   onChange: (cfg: TrainingSubjectConfig) => void;
-}) {
+}>) {
   const toggleIndependentClass = (classId: number) => {
     onChange({
       ...config,
@@ -315,7 +304,7 @@ export function TeacherForm({
   subjects,
   classes,
   teachers,
-}: TeacherFormProps) {
+}: Readonly<TeacherFormProps>) {
   const [firstName, setFirstName] = useState(initial?.first_name ?? "");
   const [lastName, setLastName] = useState(initial?.last_name ?? "");
   const [abbreviation, setAbbreviation] = useState(initial?.abbreviation ?? "");
@@ -348,33 +337,8 @@ export function TeacherForm({
   // Mentors/substitutes must be regular teachers (not trainees) and not the teacher being edited.
   const mentorCandidates = teachers.filter((t) => !t.is_trainee && t.id !== initial?.id);
 
-  const traineeBudgetSum = trainingSubjects.reduce(
-    (sum, c) => sum + c.independent_hours + c.observation_hours + c.guided_hours,
-    0,
-  );
-  const traineeAvailableHours = hoursPerWeek - (hasAdditionalDuty ? additionalDutyHours : 0);
-  const traineeErrors: string[] = [];
-  if (isTrainee) {
-    if (trainingSubjects.some((c) => !c.subject_id))
-      traineeErrors.push("Beide Ausbildungsfächer müssen gewählt sein.");
-    if (
-      trainingSubjects[0].subject_id &&
-      trainingSubjects[0].subject_id === trainingSubjects[1].subject_id
-    )
-      traineeErrors.push("Die beiden Ausbildungsfächer müssen verschieden sein.");
-    if (trainingSubjects.some((c) => c.mentor_teacher_id === null))
-      traineeErrors.push("Für beide Fächer muss eine Ausbildungslehrkraft gewählt sein.");
-    if (trainingSubjects.some((c) => c.independent_hours < 1))
-      traineeErrors.push(
-        "Je Fach ist mindestens 1 Stunde eigenverantwortlicher Unterricht erforderlich.",
-      );
-    if (trainingSubjects.some((c) => c.subject_id && c.independent_class_ids.length === 0))
-      traineeErrors.push("Je Fach muss mindestens eine EU-Klasse gewählt sein.");
-    if (traineeBudgetSum > traineeAvailableHours)
-      traineeErrors.push(
-        `Summe der LiV-Stundenbudgets (${traineeBudgetSum}) übersteigt die verfügbaren Stunden (${traineeAvailableHours}).`,
-      );
-  }
+  const availableHours = hoursPerWeek - (hasAdditionalDuty ? additionalDutyHours : 0);
+  const traineeErrors = isTrainee ? getTrainingErrors(trainingSubjects, availableHours) : [];
 
   const toggleFreeDay = (day: Weekday) => {
     setFreeDays((prev) =>
@@ -419,10 +383,7 @@ export function TeacherForm({
   };
 
   const isValid =
-    firstName.trim() &&
-    lastName.trim() &&
-    abbreviation.trim() &&
-    (!isTrainee || traineeErrors.length === 0);
+    firstName.trim() && lastName.trim() && abbreviation.trim() && traineeErrors.length === 0;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -605,8 +566,8 @@ export function TeacherForm({
                 <div className="pl-6 space-y-3">
                   {trainingSubjects.map((cfg, i) => (
                     <TrainingSubjectConfigEditor
-                      key={i}
-                      title={`Ausbildungsfach ${i + 1}`}
+                      key={TRAINING_SUBJECT_TITLES[i]}
+                      title={TRAINING_SUBJECT_TITLES[i]}
                       config={cfg}
                       subjects={subjects}
                       classes={classes}

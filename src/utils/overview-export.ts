@@ -68,6 +68,12 @@ const doubleStaffingStyle: CellStyle = {
   font: { size: FONT_SIZE, color: COLOR.emerald },
 };
 
+/** Fine lines between the lines of a lesson or class. */
+const getInnerSides = (line: number, lines: number): CellStyle["sides"] => ({
+  ...(line > 0 ? { top: hair } : {}),
+  ...(line < lines - 1 ? { bottom: hair } : {}),
+});
+
 const range = (fromCol: number, fromRow: number, toCol: number, toRow: number) =>
   `${columnName(fromCol)}${fromRow}:${columnName(toCol)}${toRow}`;
 const absoluteRange = (col: number, fromRow: number, toRow: number) =>
@@ -162,7 +168,10 @@ function getAssignments(entries: TimetableEntry[]) {
     const list = map.get(key) ?? [];
     map.set(key, list);
     let assignment = list.find((a) => a.teacher === teacher);
-    if (!assignment) list.push((assignment = { teacher, hours: 0, sharedHours: 0 }));
+    if (!assignment) {
+      assignment = { teacher, hours: 0, sharedHours: 0 };
+      list.push(assignment);
+    }
     const lesson = `${id}-${e.day}-${e.slot}`;
     if (counted.has(lesson)) assignment.sharedHours++;
     else assignment.hours++;
@@ -177,8 +186,10 @@ function getAssignments(entries: TimetableEntry[]) {
   return { getMain: get(main), getDouble: get(double) };
 }
 
+type StaffLine = [teacher: string, hours: number | string];
+
 /** Teacher and hours per line. Hours in brackets are text, so the formulas ignore them. */
-const getLines = (assignments: Assignment[]): [string, number | string][] =>
+const getLines = (assignments: Assignment[]): StaffLine[] =>
   assignments.flatMap(({ teacher, hours, sharedHours }) => [
     ...(hours > 0 ? [[teacher, hours] as [string, number]] : []),
     ...(sharedHours > 0 ? [[teacher, `(${sharedHours})`] as [string, string]] : []),
@@ -187,6 +198,118 @@ const getLines = (assignments: Assignment[]): [string, number | string][] =>
 const COLUMNS_PER_SUBJECT = 4;
 const FIRST_SUBJECT_COLUMN = 3;
 const SPARE_TEACHER_ROWS = 5;
+
+/** The teachers of one subject in one class. */
+interface StaffField {
+  row: number;
+  col: number;
+  lines: number;
+  isTaught: boolean;
+  main: StaffLine[];
+  double: StaffLine[];
+}
+
+const getStaffCells = (field: StaffField): Cell[] =>
+  Array.from({ length: field.lines }, (_, line) => [
+    ...getMainTeacherCells(field, line),
+    ...getSecondTeacherCells(field, line),
+  ]).flat();
+
+/** A single teacher is centered over all lines, several ones are listed. */
+function getMainTeacherCells(field: StaffField, line: number): Cell[] {
+  const { row, col, lines, isTaught, main } = field;
+  const isList = main.length > 1;
+  if (!isList && line > 0) return [];
+  const taughtFill = main.length > 0 ? COLOR.tile : undefined;
+  const base: CellStyle = { ...bodyStyle, fill: isTaught ? taughtFill : NOT_TAUGHT };
+  const sides = isList ? getInnerSides(line, lines) : {};
+  const position = { row: row + line, rowSpan: isList ? 1 : lines };
+  const [teacher, hours] = main[line] ?? [];
+  return [
+    {
+      ...position,
+      col,
+      value: teacher,
+      style: { ...base, sides: { ...sides, right: hair } },
+    },
+    {
+      ...position,
+      col: col + 1,
+      value: hours,
+      style: { ...base, sides: { ...sides, left: hair, right: hair } },
+    },
+  ];
+}
+
+function getSecondTeacherCells(field: StaffField, line: number): Cell[] {
+  const { row, col, lines, isTaught, double } = field;
+  const base: CellStyle = double[line]
+    ? doubleStaffingStyle
+    : { ...bodyStyle, fill: isTaught ? undefined : NOT_TAUGHT };
+  const sides = getInnerSides(line, lines);
+  const [teacher, hours] = double[line] ?? [];
+  return [
+    {
+      row: row + line,
+      col: col + 2,
+      value: teacher,
+      style: { ...base, sides: { ...sides, left: hair, right: hair } },
+    },
+    {
+      row: row + line,
+      col: col + 3,
+      value: hours,
+      style: { ...base, sides: { ...sides, left: hair } },
+    },
+  ];
+}
+
+/** Hours in the distribution by teacher. */
+type StaffTotals = Map<string, { main: number; double: number }>;
+
+function addToTotals(totals: StaffTotals, kind: "main" | "double", lines: StaffLine[]) {
+  for (const [teacher, hours] of lines) {
+    const total = totals.get(teacher) ?? { main: 0, double: 0 };
+    if (typeof hours === "number") total[kind] += hours;
+    totals.set(teacher, total);
+  }
+}
+
+/**
+ * Row of a teacher in the table below the distribution, `null` for a spare row. `sumHours`
+ * creates the formula for the hours as main or as second teacher.
+ */
+function getHoursRow(
+  row: number,
+  teacher: Teacher | null,
+  totals: StaffTotals,
+  sumHours: (row: number, offset: number) => string,
+): Cell[] {
+  const calculated = (col: number, formula: string, value: number): Cell => ({
+    row,
+    col,
+    formula: `IF($A${row}="","",${formula})`,
+    value: teacher ? value : "",
+    style: { ...bodyStyle, fill: COLOR.header },
+  });
+  const { main, double } = totals.get(teacher?.abbreviation ?? "") ?? { main: 0, double: 0 };
+  const difference =
+    main + double + (teacher?.additional_duty_hours ?? 0) - (teacher?.hours_per_week ?? 0);
+  return [
+    { row, col: 1, value: teacher?.abbreviation, style: bodyStyle },
+    {
+      row,
+      col: 2,
+      value: teacher ? `${teacher.first_name} ${teacher.last_name}` : undefined,
+      style: { ...bodyStyle, align: "left" },
+    },
+    { row, col: 3, value: teacher?.hours_per_week, style: bodyStyle },
+    calculated(4, sumHours(row, 0), main),
+    calculated(5, sumHours(row, 2), double),
+    { row, col: 6, value: teacher ? teacher.additional_duty_hours : undefined, style: bodyStyle },
+    calculated(7, `D${row}+E${row}+F${row}-C${row}`, difference),
+  ];
+}
 
 function getDistributionSheet({ timetable, classes, subjects, teachers }: OverviewData) {
   const { getMain, getDouble } = getAssignments(timetable.entries);
@@ -222,14 +345,7 @@ function getDistributionSheet({ timetable, classes, subjects, teachers }: Overvi
   }
 
   const firstClassRow = rowHeights.length + 1;
-  const totals = new Map<string, { main: number; double: number }>();
-  const addToTotal = (kind: "main" | "double", lines: [string, number | string][]) => {
-    for (const [teacher, hours] of lines) {
-      const total = totals.get(teacher) ?? { main: 0, double: 0 };
-      if (typeof hours === "number") total[kind] += hours;
-      totals.set(teacher, total);
-    }
-  };
+  const totals: StaffTotals = new Map();
   for (const cls of classes) {
     const row = rowHeights.length + 1;
     const content = columns.map(({ subject, col }) => ({
@@ -239,7 +355,7 @@ function getDistributionSheet({ timetable, classes, subjects, teachers }: Overvi
       double: getLines(getDouble(cls, subject)),
     }));
     const lines = Math.max(3, ...content.flatMap((c) => [c.main.length, c.double.length]));
-    rowHeights.push(...Array<number>(lines).fill(LINE_HEIGHT));
+    rowHeights.push(...new Array<number>(lines).fill(LINE_HEIGHT));
     cells.push(
       { row, col: 1, rowSpan: lines, value: cls.name, style: headerStyle },
       {
@@ -250,56 +366,10 @@ function getDistributionSheet({ timetable, classes, subjects, teachers }: Overvi
         style: bodyStyle,
       },
     );
-    for (const { col, isTaught: taught, main, double } of content) {
-      addToTotal("main", main);
-      addToTotal("double", double);
-      // A single teacher is centered over all lines, several ones are listed
-      const mainSpan = main.length > 1 ? 1 : lines;
-      for (let line = 0; line < lines; line++) {
-        const inner: CellStyle["sides"] = {
-          ...(line > 0 ? { top: hair } : {}),
-          ...(line < lines - 1 ? { bottom: hair } : {}),
-        };
-        if (line % mainSpan === 0) {
-          const base: CellStyle = {
-            ...bodyStyle,
-            fill: !taught ? NOT_TAUGHT : main.length > 0 ? COLOR.tile : undefined,
-          };
-          const sides = mainSpan === 1 ? inner : {};
-          const position = { row: row + line, rowSpan: mainSpan };
-          cells.push(
-            {
-              ...position,
-              col,
-              value: main[line]?.[0],
-              style: { ...base, sides: { ...sides, right: hair } },
-            },
-            {
-              ...position,
-              col: col + 1,
-              value: main[line]?.[1],
-              style: { ...base, sides: { ...sides, left: hair, right: hair } },
-            },
-          );
-        }
-        const base: CellStyle = double[line]
-          ? doubleStaffingStyle
-          : { ...bodyStyle, fill: taught ? undefined : NOT_TAUGHT };
-        cells.push(
-          {
-            row: row + line,
-            col: col + 2,
-            value: double[line]?.[0],
-            style: { ...base, sides: { ...inner, left: hair, right: hair } },
-          },
-          {
-            row: row + line,
-            col: col + 3,
-            value: double[line]?.[1],
-            style: { ...base, sides: { ...inner, left: hair } },
-          },
-        );
-      }
+    for (const field of content) {
+      addToTotals(totals, "main", field.main);
+      addToTotals(totals, "double", field.double);
+      cells.push(...getStaffCells({ ...field, row, lines }));
     }
   }
   const lastClassRow = rowHeights.length;
@@ -341,37 +411,11 @@ function getDistributionSheet({ timetable, classes, subjects, teachers }: Overvi
         return `SUMIF(${names},$A${row},${hours})`;
       })
       .join("+") || "0";
-  const rows: (Teacher | null)[] = [...teachers, ...Array<null>(SPARE_TEACHER_ROWS).fill(null)];
+  const rows: (Teacher | null)[] = [...teachers, ...new Array<null>(SPARE_TEACHER_ROWS).fill(null)];
   for (const teacher of rows) {
     const row = rowHeights.length + 1;
     rowHeights.push(LINE_HEIGHT);
-    const { main, double } = totals.get(teacher?.abbreviation ?? "") ?? { main: 0, double: 0 };
-    const duties = teacher?.additional_duty_hours ?? 0;
-    const calculated = (col: number, formula: string, value: number): Cell => ({
-      row,
-      col,
-      formula: `IF($A${row}="","",${formula})`,
-      value: teacher ? value : "",
-      style: { ...bodyStyle, fill: COLOR.header },
-    });
-    cells.push(
-      { row, col: 1, value: teacher?.abbreviation, style: bodyStyle },
-      {
-        row,
-        col: 2,
-        value: teacher ? `${teacher.first_name} ${teacher.last_name}` : undefined,
-        style: { ...bodyStyle, align: "left" },
-      },
-      { row, col: 3, value: teacher?.hours_per_week, style: bodyStyle },
-      calculated(4, sumHours(row, 0), main),
-      calculated(5, sumHours(row, 2), double),
-      { row, col: 6, value: teacher ? duties : undefined, style: bodyStyle },
-      calculated(
-        7,
-        `D${row}+E${row}+F${row}-C${row}`,
-        main + double + duties - (teacher?.hours_per_week ?? 0),
-      ),
-    );
+    cells.push(...getHoursRow(row, teacher, totals, sumHours));
   }
   const lastRow = rowHeights.length;
   const difference = `G${tableRow + 1}`;
@@ -381,7 +425,7 @@ function getDistributionSheet({ timetable, classes, subjects, teachers }: Overvi
     columnWidths: [
       8,
       22,
-      ...Array<number>(Math.max(lastColumn, fields[fields.length - 1].col + 1) - 2)
+      ...new Array<number>(Math.max(lastColumn, fields[fields.length - 1].col + 1) - 2)
         .fill(0)
         .map((_, i) => (i % 2 === 0 ? 6 : 4.5)),
     ],
@@ -438,6 +482,38 @@ function getDistributionSheet({ timetable, classes, subjects, teachers }: Overvi
 const COLUMNS_PER_CLASS = 3;
 const FIRST_CLASS_COLUMN = 3;
 const CLASS_NAME_ROW = 3;
+
+/** One line of a lesson in the main timetable: subject, teacher and second teacher. */
+function getLessonCells(
+  lesson: TimetableEntry | undefined,
+  position: { row: number; col: number },
+  isUsed: boolean,
+  inner: CellStyle["sides"],
+): Cell[] {
+  const { row, col } = position;
+  const base: CellStyle = { ...bodyStyle, fill: isUsed ? COLOR.tile : undefined };
+  const isDouble = !!lesson && hasSecondTeacher(lesson);
+  return [
+    {
+      row,
+      col,
+      value: lesson?.subject_name,
+      style: { ...base, sides: { ...inner, right: hair } },
+    },
+    {
+      row,
+      col: col + 1,
+      value: lesson?.teacher_abbreviation,
+      style: { ...base, sides: { ...inner, left: hair, right: hair } },
+    },
+    {
+      row,
+      col: col + 2,
+      value: isDouble ? lesson.second_teacher_abbreviation : undefined,
+      style: { ...(isDouble ? doubleStaffingStyle : base), sides: { ...inner, left: hair } },
+    },
+  ];
+}
 
 function getTimetableSheet({ timetable, classes, teachers }: OverviewData) {
   const columns = classes.map((cls, i) => ({
@@ -500,52 +576,20 @@ function getTimetableSheet({ timetable, classes, teachers }: OverviewData) {
       );
       const lines = Math.max(2, ...lessons.map((l) => l.length));
       blocks.push({ day: day.value, slot, row, lines, lessons });
-      rowHeights.push(...Array<number>(lines).fill(LINE_HEIGHT));
+      rowHeights.push(...new Array<number>(lines).fill(LINE_HEIGHT));
       cells.push({ row, col: 2, rowSpan: lines, value: `${slot}.`, style: headerStyle });
       for (let line = 0; line < lines; line++) {
-        const inner: CellStyle["sides"] = {
-          ...(line > 0 ? { top: hair } : {}),
-          ...(line < lines - 1 ? { bottom: hair } : {}),
-        };
+        const inner = getInnerSides(line, lines);
+        const note = slot === 1 && line === 0 && absent.length > 0;
         cells.push({
           row: row + line,
           col: 1,
-          value:
-            slot === 1 && line === 0 && absent.length > 0
-              ? `Frei: ${absent.join(", ")}`
-              : undefined,
+          value: note ? `Frei: ${absent.join(", ")}` : undefined,
           style: { ...bodyStyle, align: "left", sides: inner },
         });
         columns.forEach(({ col }, i) => {
-          const e: TimetableEntry | undefined = lessons[i][line];
-          const base: CellStyle = {
-            ...bodyStyle,
-            fill: lessons[i].length > 0 ? COLOR.tile : undefined,
-          };
-          const isDouble = e && hasSecondTeacher(e);
-          cells.push(
-            {
-              row: row + line,
-              col,
-              value: e?.subject_name,
-              style: { ...base, sides: { ...inner, right: hair } },
-            },
-            {
-              row: row + line,
-              col: col + 1,
-              value: e?.teacher_abbreviation,
-              style: { ...base, sides: { ...inner, left: hair, right: hair } },
-            },
-            {
-              row: row + line,
-              col: col + 2,
-              value: isDouble ? e.second_teacher_abbreviation : undefined,
-              style: {
-                ...(isDouble ? doubleStaffingStyle : base),
-                sides: { ...inner, left: hair },
-              },
-            },
-          );
+          const position = { row: row + line, col };
+          cells.push(...getLessonCells(lessons[i][line], position, lessons[i].length > 0, inner));
         });
       }
     }
@@ -565,11 +609,12 @@ function getTimetableSheet({ timetable, classes, teachers }: OverviewData) {
     const hours = new Set(
       timetable.entries.filter((e) => e.class_id === cls.id).map((e) => `${e.day}-${e.slot}`),
     ).size;
+    const lessonCells = blocks.map(({ row }) => `${columnName(col)}${row}`);
     cells.push({
       row: rowHeights.length,
       col,
       colSpan: COLUMNS_PER_CLASS,
-      formula: `COUNTA(${blocks.map(({ row }) => `${columnName(col)}${row}`).join(",")})`,
+      formula: `COUNTA(${lessonCells.join(",")})`,
       value: hours,
       style: headerStyle,
     });
@@ -581,7 +626,7 @@ function getTimetableSheet({ timetable, classes, teachers }: OverviewData) {
     columnWidths: [
       24,
       5,
-      ...Array<number>(columnCount - 2)
+      ...new Array<number>(columnCount - 2)
         .fill(0)
         .map((_, i) => (i % COLUMNS_PER_CLASS === 0 ? 12 : 6.5)),
     ],
@@ -613,7 +658,7 @@ function getListsSheet({ classes, subjects, teachers }: OverviewData) {
   const sheet: Sheet = {
     name: LISTS_SHEET,
     columnWidths: [30, 18],
-    rowHeights: [20, ...Array<number>(Math.max(values.length, classes.length)).fill(15)],
+    rowHeights: [20, ...new Array<number>(Math.max(values.length, classes.length)).fill(15)],
     cells: [
       { header: "Auswahl: Kürzel und Fächer", items: values },
       { header: "Auswahl: Klassen", items: classes.map((c) => c.name) },
@@ -628,7 +673,7 @@ function getListsSheet({ classes, subjects, teachers }: OverviewData) {
     ]),
   };
   const list = (from: number, count: number, col = 1) =>
-    `${LISTS_SHEET}!${absoluteRange(col, from, from + Math.max(1, count) - 1)}`;
+    `${LISTS_SHEET}!` + absoluteRange(col, from, from + Math.max(1, count) - 1);
   const names = {
     [TEACHER_LIST]: list(2, teachers.length),
     [SUBJECT_LIST]: list(2 + teachers.length, subjects.length),

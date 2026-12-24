@@ -59,7 +59,7 @@ export async function importTimetable(
   const newTrainees: Teacher[] = [];
   const translate = (teacher: Teacher): Teacher => ({
     ...teacher,
-    own_class_id: classIds.get(teacher.own_class_id ?? NaN) ?? null,
+    own_class_id: classIds.get(teacher.own_class_id ?? Number.NaN) ?? null,
     forbidden_subject_ids: mapSubjects(teacher.forbidden_subject_ids),
     allowed_subjects: teacher.allowed_subjects.flatMap(({ subject_id, class_ids }) => {
       const classes = mapClasses(class_ids);
@@ -71,8 +71,8 @@ export async function importTimetable(
       mapSubjects([training.subject_id]).map((subject_id) => ({
         ...training,
         subject_id,
-        mentor_teacher_id: teacherIds.get(training.mentor_teacher_id ?? NaN) ?? null,
-        substitute_teacher_id: teacherIds.get(training.substitute_teacher_id ?? NaN) ?? null,
+        mentor_teacher_id: teacherIds.get(training.mentor_teacher_id ?? Number.NaN) ?? null,
+        substitute_teacher_id: teacherIds.get(training.substitute_teacher_id ?? Number.NaN) ?? null,
         independent_class_ids: mapClasses(training.independent_class_ids),
       })),
     ),
@@ -94,7 +94,7 @@ export async function importTimetable(
       class_id: classIds.get(e.class_id)!,
       subject_id: subjectIds.get(e.subject_id)!,
       teacher_id: teacherIds.get(e.teacher_id)!,
-      second_teacher_id: teacherIds.get(e.second_teacher_id ?? NaN),
+      second_teacher_id: teacherIds.get(e.second_teacher_id ?? Number.NaN),
     })),
     file.warnings,
   );
