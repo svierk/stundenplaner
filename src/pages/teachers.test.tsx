@@ -1,5 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { confirm } from "@tauri-apps/plugin-dialog";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as db from "@/services/database";
 import { useClassStore } from "@/stores/class-store";
@@ -17,6 +18,7 @@ import {
 } from "@/test/render-page";
 import { TeachersPage } from "./teachers";
 
+vi.mock("@tauri-apps/plugin-dialog", () => ({ confirm: vi.fn() }));
 vi.mock("@tauri-apps/plugin-sql", () => import("@/test/memory-database"));
 
 /** The part of the form below a heading. */
@@ -34,6 +36,7 @@ const findTeacher = async (abbreviation: string) =>
 describe("TeachersPage", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(confirm).mockReset();
     clearDatabase();
     useTeacherStore.setState({ teachers: [] });
     useSubjectStore.setState({ subjects: [] });
@@ -225,7 +228,7 @@ describe("TeachersPage", () => {
 
   it("deletes a teacher only after a confirmation", async () => {
     await db.createTeacher(teacherData());
-    vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    vi.mocked(confirm).mockResolvedValueOnce(false).mockResolvedValue(true);
     const remove = vi.spyOn(db, "deleteTeacher").mockRejectedValueOnce("gesperrt");
     renderPage(<TeachersPage />);
     await clickButton("Ab löschen");

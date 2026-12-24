@@ -25,6 +25,14 @@ export default tseslint.config(
       "react/prop-types": "off", // TypeScript checks the props
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
       "@typescript-eslint/no-explicit-any": "warn",
+      // Tauri replaces them with functions that answer later, see src/utils/confirm-action.ts
+      "no-restricted-globals": ["error", "alert", "confirm", "prompt"],
+      "no-restricted-properties": [
+        "error",
+        { object: "window", property: "alert" },
+        { object: "window", property: "confirm" },
+        { object: "window", property: "prompt" },
+      ],
     },
     settings: {
       react: { version: "detect" },

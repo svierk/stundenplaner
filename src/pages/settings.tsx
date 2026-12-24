@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { useGradeLevelStore } from "@/stores/grade-level-store";
 import { useToast } from "@/hooks/use-toast";
+import { confirmAction } from "@/utils/confirm-action";
 import { loadData } from "@/utils/load-data";
 import { GRADE_LEVELS } from "@/types";
 import type { GradeLevelConfig } from "@/types";
@@ -79,9 +80,10 @@ export function SettingsPage() {
     });
     if (!selected) return;
     if (
-      !confirm(
+      !(await confirmAction(
         "Achtung: Der Import überschreibt alle aktuellen Daten. Die App startet danach neu. Möchten Sie fortfahren?",
-      )
+        "Importieren",
+      ))
     )
       return;
     setImporting(true);

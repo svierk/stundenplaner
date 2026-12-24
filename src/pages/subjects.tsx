@@ -6,6 +6,7 @@ import { SubjectForm } from "@/components/subjects/subject-form";
 import { useSubjectStore } from "@/stores/subject-store";
 import { useClassStore } from "@/stores/class-store";
 import { useToast } from "@/hooks/use-toast";
+import { confirmAction } from "@/utils/confirm-action";
 import { loadData } from "@/utils/load-data";
 import { NoMatchesRow, SearchField } from "@/components/ui/search-field";
 import { SortHeader } from "@/components/ui/sort-header";
@@ -102,8 +103,8 @@ export function SubjectsPage() {
   };
 
   const handleDelete = async (subject: Subject) => {
-    if (!confirm(`Fach "${subject.name}" wirklich löschen?`)) return;
     try {
+      if (!(await confirmAction(`Fach "${subject.name}" wirklich löschen?`, "Löschen"))) return;
       await remove(subject.id);
       toast({ title: "Fach gelöscht" });
     } catch (err) {

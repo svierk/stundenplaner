@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { invoke } from "@tauri-apps/api/core";
-import { open, save } from "@tauri-apps/plugin-dialog";
+import { confirm, open, save } from "@tauri-apps/plugin-dialog";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as db from "@/services/database";
 import { useGradeLevelStore } from "@/stores/grade-level-store";
@@ -9,11 +9,12 @@ import { SettingsPage } from "./settings";
 
 vi.mock("@tauri-apps/plugin-sql", () => import("@/test/memory-database"));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ confirm: vi.fn(), open: vi.fn(), save: vi.fn() }));
 
 describe("SettingsPage", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(confirm).mockReset();
     vi.mocked(invoke).mockReset();
     useGradeLevelStore.setState({ configs: [] });
   });
@@ -54,7 +55,7 @@ describe("SettingsPage", () => {
 
   it("imports a database only after a confirmation", async () => {
     vi.mocked(open).mockResolvedValueOnce(null).mockResolvedValue("/tmp/backup.db");
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    vi.mocked(confirm).mockResolvedValueOnce(false).mockResolvedValue(true);
     renderPage(<SettingsPage />);
     await clickButton("Datenbank importieren");
     expect(confirm).not.toHaveBeenCalled();
