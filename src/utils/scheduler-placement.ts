@@ -1,12 +1,14 @@
 import type { SchoolClass, Subject, Teacher, Weekday } from "@/types";
 import { isDesignatedForClass, type AssignmentList } from "./scheduler-assignments";
 import {
+  arePartners,
   canTeachSubject,
   compareRanks,
   effectiveHours,
   getSubjectAllowedDays,
   getSubjectAllowedSlots,
   isAgAssignment,
+  hasGroup,
   isCoupled,
   isTeacherAvailableOnDay,
   shuffle,
@@ -103,8 +105,12 @@ export class LessonPlacement {
   }
 
   /** Boundary subjects that wait until the regular lessons of the class are placed. */
-  private isLateBoundary({ subject, gradeLevel }: Assignment): boolean {
-    return subject.must_be_boundary && !isCoupled(subject) && !isAgAssignment(subject, gradeLevel);
+  private isLateBoundary({ cls, subject, gradeLevel }: Assignment): boolean {
+    return (
+      subject.must_be_boundary &&
+      !isCoupled(subject, cls.id) &&
+      !isAgAssignment(subject, gradeLevel)
+    );
   }
 
   private hasOpenRegularLessons(cls: SchoolClass): boolean {
@@ -211,7 +217,7 @@ export class LessonPlacement {
    * minimum of lessons without them, for all classes that take part.
    */
   private getAgPositions(context: Context): Position[] {
-    const classes = [context.cls, ...this.state.getFollowers(context.subject, context.cls)];
+    const classes = [context.cls, ...this.assignments.getFollowers(context.subject, context.cls)];
     return shuffle(context.allowedDays)
       .filter(
         (day) =>
@@ -382,12 +388,10 @@ export class LessonPlacement {
   private tryPosition(context: Context, teachers: Teacher[], position: Position): boolean {
     const { assignment, cls, subject, key } = context;
     const { day, slot } = position;
-    // Other classes of the group may share the slot with a different subject, e.g.
-    // Mathe | LMS, but not with the same one
-    const followers = this.state.getFollowers(subject, cls);
-    const isTaken = (c: SchoolClass) =>
-      this.state.classStates.get(c.id)!.subjectDaySlots.get(`${subject.id}-${day}`)?.has(slot);
-    if (followers.some(isTaken)) return false;
+    const followers = this.assignments.getFollowers(subject, cls);
+    const canJoin = (c: SchoolClass) =>
+      this.state.isPossibleAt(subject, c, position) && this.canShareSlot(subject, c, position);
+    if (!followers.every(canJoin)) return false;
     const teacher = teachers.find((t) => this.state.isFree(t, day, slot));
     if (!teacher) return false;
     const partners = this.findPartners(context, followers, teacher, position);
@@ -409,6 +413,13 @@ export class LessonPlacement {
     return true;
   }
 
+  /** The slot is free or only has partner subjects, e.g. Deutsch | LMS but not Mathe | LMS. */
+  private canShareSlot(subject: Subject, cls: SchoolClass, { day, slot }: Position): boolean {
+    return this.state.entries
+      .filter((e) => e.class_id === cls.id && e.day === day && e.slot === slot)
+      .every((e) => arePartners(this.state.getSubject(e.subject_id)!, subject));
+  }
+
   /**
    * Two hours in a row are good for teachers with several classes: they are free for the
    * other class for the rest of the day. Only for subjects that stand on their own.
@@ -421,10 +432,10 @@ export class LessonPlacement {
       !subject.must_be_boundary &&
       !subject.no_double_periods &&
       !subject.no_repeat_per_day &&
-      !isCoupled(subject) &&
+      !isCoupled(subject, cls.id) &&
       subject.parallel_partner_subject_ids.every((id) => {
         const partner = this.state.getSubject(id);
-        return !!partner && isCoupled(partner);
+        return !!partner && isCoupled(partner, cls.id);
       });
     if (assignment.remaining <= 0 || !isSuitable) return;
     if (!this.hasRoom(cls, day) || !this.isOpenForRegular(context, next)) return;
@@ -455,24 +466,23 @@ export class LessonPlacement {
     const subjects = subject.parallel_partner_subject_ids.flatMap(
       (id) => this.state.getSubject(id) ?? [],
     );
-    if (isCoupled(subject)) {
-      for (const partner of subjects.filter(isCoupled)) {
+    if (isCoupled(subject, cls.id)) {
+      for (const partner of subjects.filter(hasGroup)) {
         const found = this.findGroupTeacher(partner, cls, used, position);
         if (!found) continue;
         used.add(found.id);
         partners.coupled.set(partner.id, found);
       }
     }
-    const single = subjects.filter((s) => !isCoupled(s));
-    const own = this.findClassTeachers(single, cls, used, position);
+    const getSingle = (c: SchoolClass) => subjects.filter((s) => !isCoupled(s, c.id));
+    const own = this.findClassTeachers(getSingle(cls), cls, used, position);
     if (own) partners.byClass.set(cls.id, own);
-    else if (!isCoupled(subject)) return null;
-    if (single.length === 0) return partners;
+    else if (!isCoupled(subject, cls.id)) return null;
     for (const follower of followers) {
       // The subject that is already there takes the place of the partner subject
       const { slots } = this.state.classStates.get(follower.id)!;
       if (slots.has(slotKey(position.day, position.slot))) continue;
-      const found = this.findClassTeachers(single, follower, used, position);
+      const found = this.findClassTeachers(getSingle(follower), follower, used, position);
       if (found) partners.byClass.set(follower.id, found);
     }
     return partners;
@@ -487,13 +497,15 @@ export class LessonPlacement {
   ): Teacher | undefined {
     const sk = slotKey(position.day, position.slot);
     if (this.state.isParallelRestricted(partner, sk)) return undefined;
-    const group = this.state.getCoupledClasses(partner);
-    if (group.some((c) => this.state.classStates.get(c.id)!.slots.has(sk))) return undefined;
-    const ids = new Set(group.map((c) => c.id));
-    const open = this.assignments.items.filter(
-      (a) => ids.has(a.cls.id) && a.subject.id === partner.id && a.remaining > 0,
+    const open = this.state
+      .getCoupledClasses(partner)
+      .flatMap((c) => this.assignments.getOpen(c.id, partner.id));
+    const isPossible = open.every(
+      (a) =>
+        this.state.isPossibleAt(partner, a.cls, position) &&
+        !this.state.classStates.get(a.cls.id)!.slots.has(sk),
     );
-    return this.findPartnerTeacher(open, partner, cls, used, position);
+    return isPossible ? this.findPartnerTeacher(open, partner, cls, used, position) : undefined;
   }
 
   /** Teachers for the partner subjects in one class. Null if one of them has none. */
@@ -508,8 +520,10 @@ export class LessonPlacement {
     for (const partner of partners) {
       const open = this.assignments.getOpen(cls.id, partner.id);
       if (open.length === 0) continue; // already placed
-      if (this.state.isParallelRestricted(partner, slotKey(position.day, position.slot)))
-        return null;
+      const isPossible =
+        this.state.isPossibleAt(partner, cls, position) &&
+        !this.state.isParallelRestricted(partner, slotKey(position.day, position.slot));
+      if (!isPossible) return null;
       const teacher = this.findPartnerTeacher(open, partner, cls, taken, position);
       if (!teacher) return null;
       found.set(partner.id, teacher);

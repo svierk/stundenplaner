@@ -23,8 +23,7 @@ const GRADES: GradeLevel[] = [1, 2, 3, 4];
 const DAYS: Weekday[] = [1, 2, 3, 4, 5];
 
 /**
- * Draws the parts of a school with all kinds of rules. There may be no complete plan, but the
- * rules do not contradict each other.
+ * Draws the parts of a school with all kinds of rules. There may be no complete plan.
  */
 class ConfigurationGenerator {
   private readonly random: () => number;
@@ -95,20 +94,20 @@ class ConfigurationGenerator {
       no_parallel_subject_ids: [],
       coupled_class_ids: group,
       parallel_partner_subject_ids: [],
-      excluded_class_ids: group.length > 0 ? others : this.pick(classIds, this.between(0, 1)),
+      // Some groups are the only classes with the subject, others are not
+      excluded_class_ids:
+        group.length > 0 && this.chance(0.5) ? others : this.pick(others, this.between(0, 1)),
     };
   }
 
   /** Subjects that only take place at the same time or never do. */
   private connectSubjects(subjects: Subject[]) {
-    const single = subjects.filter((s) => s.coupled_class_ids.length === 0);
-    const [first, second, third, fourth] = this.pick(single, 4);
-    if (second && this.chance(0.5)) {
-      const { id, name } = second;
-      Object.assign(second, first, { id, name, parallel_partner_subject_ids: [first.id] });
-      first.parallel_partner_subject_ids = [id];
+    const [first, second, third, fourth] = this.pick(subjects, 4);
+    if (this.chance(0.6)) {
+      first.parallel_partner_subject_ids = [second.id];
+      second.parallel_partner_subject_ids = [first.id];
     }
-    if (fourth && this.chance(0.5)) {
+    if (this.chance(0.5)) {
       third.no_parallel_classes = true;
       third.no_parallel_subject_ids = [fourth.id];
     }

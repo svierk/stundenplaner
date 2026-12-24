@@ -15,6 +15,7 @@ import {
   getSubjectAllowedDays,
   getSubjectAllowedSlots,
   isAgAssignment,
+  hasGroup,
   isCoupled,
   needsBoundary,
   prefersDoublePeriods,
@@ -167,19 +168,19 @@ class PackageBuilder {
 
   build(): SearchElements {
     const { classes, subjects } = this.input;
-    const coupled = subjects.filter(isCoupled);
-    const single = subjects.filter((s) => !isCoupled(s));
+    const coupled = subjects.filter(hasGroup);
+    const getSingle = (cls: SchoolClass) => subjects.filter((s) => !isCoupled(s, cls.id));
     for (const cls of classes) {
-      for (const subject of single)
+      for (const subject of getSingle(cls))
         this.single.set(`${cls.id}-${subject.id}`, this.createLessons(subject, [cls]));
     }
     for (const subject of coupled) {
-      const group = classes.filter((c) => subject.coupled_class_ids.includes(c.id));
+      const group = classes.filter((c) => isCoupled(subject, c.id));
       this.coupled.set(subject.id, this.createLessons(subject, group));
     }
     for (const subject of coupled) this.packCoupledLessons(subject);
     for (const cls of classes) {
-      for (const subject of single) this.packPartnerLessons(cls, subject);
+      for (const subject of getSingle(cls)) this.packPartnerLessons(cls, subject);
     }
     for (const lessons of this.single.values()) {
       for (const lesson of lessons.filter((l) => !this.packed.has(l))) this.pack([lesson]);
@@ -280,19 +281,21 @@ class PackageBuilder {
     }
   }
 
-  /** Open lessons of the partner subject: one list for the group or one for every class. */
+  /** Open lessons of the partner subject: one list for its group and one for every other class. */
   private getPartnerLessons(lesson: Lesson, partner: Subject): Lesson[][] {
     const isOpen = (l: Lesson) => !this.packed.has(l);
-    if (isCoupled(partner)) return [this.coupled.get(partner.id)!.filter(isOpen)];
-    return lesson.assignments.map((a) =>
-      shuffle(this.single.get(`${a.cls.id}-${partner.id}`)!.filter(isOpen)),
-    );
+    const group = this.coupled.get(partner.id);
+    const others = lesson.assignments.filter((a) => !isCoupled(partner, a.cls.id));
+    return [
+      ...(group ? [group.filter(isOpen)] : []),
+      ...others.map((a) => shuffle(this.single.get(`${a.cls.id}-${partner.id}`)!.filter(isOpen))),
+    ];
   }
 
   /** Partner subjects within one class, e.g. Religion | Philosophie. */
   private packPartnerLessons(cls: SchoolClass, subject: Subject) {
     const partners = this.input.subjects.filter(
-      (s) => s !== subject && !isCoupled(s) && arePartners(s, subject),
+      (s) => s !== subject && !isCoupled(s, cls.id) && arePartners(s, subject),
     );
     const getOpen = (s: Subject) =>
       this.single.get(`${cls.id}-${s.id}`)!.filter((l) => !this.packed.has(l));

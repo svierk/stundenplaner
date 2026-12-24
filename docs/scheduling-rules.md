@@ -21,8 +21,8 @@ Nach diesen Regeln erstellt die App den Stundenplan. Fächer, Klassen und Lehrkr
   - nicht mehrfach am selben Tag
   - nur in einer Randstunde, also am Anfang oder Ende des Schultags
   - nicht gleichzeitig in mehreren Klassen oder nicht gleichzeitig mit bestimmten anderen Fächern
-  - gleichzeitig mit einem Partnerfach
-  - gemeinsamer Unterricht mehrerer Klassen
+  - gleichzeitig mit einem Partnerfach; andere Fächer liegen in einer Klasse nie gleichzeitig
+  - gemeinsamer Unterricht mehrerer Klassen; alle übrigen Klassen mit diesem Fach haben eigene Stunden
   - Doppelbesetzung nur nachrangig
   - je Klassenstufe: Doppelstunde bevorzugt (ein Wunsch, keine Pflicht)
 - AGs liegen in einer Randstunde, außer Tag und Stunde sind fest vorgegeben.
@@ -72,44 +72,44 @@ Nicht gemeldet wird, wenn ein gemeinsam unterrichtetes Fach wie LMS nicht gleich
 
 ### Stundentafel (Wochenstunden)
 
-| Fach | Klasse 1 | Klasse 2 | Klasse 3 | Klasse 4 |
-|---|---|---|---|---|
-| Deutsch | 7 | 7 | 6 | 6 |
-| Mathe | 6 | 6 | 6 | 6 |
-| SU | 2 | 2 | 5 | 5 |
-| Sport | 2 | 2 | 2 | 2 |
-| Kunst | 2 | 2 | 2 | 2 |
-| Musik | 1 | 1 | 1 | 1 |
-| SozTr | 1 | 1 | 1 | 1 |
-| Religion | 1 | 1 | 1 | 1 |
-| Philosophie | 1 | 1 | 1 | 1 |
-| Kath. Religion | 1 | 1 | 1 | 1 |
-| Englisch | 1 (AG) | 1 (AG) | 2 | 2 |
-| Medien | 1 | – | – | – |
-| Frührad | 1 | – | – | – |
-| LMS | 2 | – | – | – |
-| EngProfi | – | – | – | 1 (AG) |
-| FrAG | – | – | – | 1 (AG) |
+| Fach           | Klasse 1 | Klasse 2 | Klasse 3 | Klasse 4 |
+| -------------- | -------- | -------- | -------- | -------- |
+| Deutsch        | 7        | 7        | 6        | 6        |
+| Mathe          | 6        | 6        | 6        | 6        |
+| SU             | 2        | 2        | 5        | 5        |
+| Sport          | 2        | 2        | 2        | 2        |
+| Kunst          | 2        | 2        | 2        | 2        |
+| Musik          | 1        | 1        | 1        | 1        |
+| SozTr          | 1        | 1        | 1        | 1        |
+| Religion       | 1        | 1        | 1        | 1        |
+| Philosophie    | 1        | 1        | 1        | 1        |
+| Kath. Religion | 1        | 1        | 1        | 1        |
+| Englisch       | 1 (AG)   | 1 (AG)   | 2        | 2        |
+| Medien         | 1        | –        | –        | –        |
+| Frührad        | 1        | –        | –        | –        |
+| LMS            | 2        | –        | –        | –        |
+| EngProfi       | –        | –        | –        | 1 (AG)   |
+| FrAG           | –        | –        | –        | 1 (AG)   |
 
 ### Stunden pro Tag
 
 | Klassenstufe | Mindestens | Höchstens |
-|---|---|---|
-| 1 und 2 | 4 | 5 |
-| 3 und 4 | 5 | 6 |
+| ------------ | ---------- | --------- |
+| 1 und 2      | 4          | 5         |
+| 3 und 4      | 5          | 6         |
 
 ### Regeln einzelner Fächer
 
-| Fach | Regel |
-|---|---|
-| Sport | höchstens einmal am Tag, nicht in der 3. Stunde, nie in zwei Klassen gleichzeitig, nie gleichzeitig mit Frührad |
-| Frührad | nie in zwei Klassen gleichzeitig, gleichzeitig mit Medien |
-| Englisch | höchstens einmal am Tag |
-| Kunst | in Klasse 3 und 4 Doppelstunde bevorzugt (in der App beim Fach anzukreuzen) |
-| LMS | höchstens einmal am Tag, 1a, 1b und 1c gemeinsam, möglichst gleichzeitig mit Deutsch |
-| Religion, Philosophie | Randstunde, gleichzeitig miteinander |
-| Kath. Religion | Donnerstag, 1. Stunde, alle Klassen gemeinsam außer 2a, 3a und 4a |
-| EngProfi | Randstunde, 4a, 4b und 4c gemeinsam |
-| FrAG | Freitag, 6. Stunde, 4a, 4b und 4c gemeinsam |
+| Fach                  | Regel                                                                                                           |
+| --------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Sport                 | höchstens einmal am Tag, nicht in der 3. Stunde, nie in zwei Klassen gleichzeitig, nie gleichzeitig mit Frührad |
+| Frührad               | nie in zwei Klassen gleichzeitig, gleichzeitig mit Medien                                                       |
+| Englisch              | höchstens einmal am Tag                                                                                         |
+| Kunst                 | in Klasse 3 und 4 Doppelstunde bevorzugt (in der App beim Fach anzukreuzen)                                     |
+| LMS                   | höchstens einmal am Tag, 1a, 1b und 1c gemeinsam, möglichst gleichzeitig mit Deutsch                            |
+| Religion, Philosophie | Randstunde, gleichzeitig miteinander                                                                            |
+| Kath. Religion        | Donnerstag, 1. Stunde, alle Klassen gemeinsam außer 2a, 3a und 4a                                               |
+| EngProfi              | Randstunde, 4a, 4b und 4c gemeinsam                                                                             |
+| FrAG                  | Freitag, 6. Stunde, 4a, 4b und 4c gemeinsam                                                                     |
 
 Doppelbesetzung nur nachrangig: Religion, Philosophie, Kath. Religion, LMS, EngProfi und FrAG.

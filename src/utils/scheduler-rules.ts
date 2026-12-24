@@ -69,8 +69,15 @@ export function isTeacherPresent(teacher: Teacher, day: Weekday, slot: number): 
   return isTeacherAvailableOnDay(teacher, day) && isTeacherAvailableAtSlot(teacher, slot);
 }
 
-/** One teacher teaches the subject to several classes at the same time. */
-export const isCoupled = (subject: Subject) => subject.coupled_class_ids.length > 0;
+/**
+ * One teacher teaches the subject to a group of classes at the same time. Other classes
+ * that have the subject as well get their own lessons.
+ */
+export const hasGroup = (subject: Subject) => subject.coupled_class_ids.length > 0;
+
+/** Whether the class belongs to the group of the subject. */
+export const isCoupled = (subject: Subject, classId: number) =>
+  subject.coupled_class_ids.includes(classId);
 
 export function getSubjectAllowedDays(subject: Subject): Weekday[] {
   return subject.allowed_days.length > 0 ? subject.allowed_days : ([1, 2, 3, 4, 5] as Weekday[]);
@@ -114,7 +121,6 @@ export function prefersDoublePeriods(subject: Subject, gradeLevel: GradeLevel): 
 
 function weeklyHours(subject: Subject, cls: SchoolClass): number {
   if (subject.excluded_class_ids.includes(cls.id)) return 0;
-  if (subject.coupled_class_ids.length > 0 && !subject.coupled_class_ids.includes(cls.id)) return 0;
   return subject.grade_configs.find((g) => g.grade_level === cls.grade_level)?.hours_per_week ?? 0;
 }
 

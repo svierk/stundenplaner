@@ -33,6 +33,7 @@ describe("swapping two lessons of a class", () => {
 
   it("does not separate coupled classes", () => {
     expect(canSwap({ coupled_class_ids: [1, 2] })).toBe(false);
+    expect(canSwap({ coupled_class_ids: [2, 3] })).toBe(true); // the class is not among them
   });
 
   it("keeps partner subjects together", () => {

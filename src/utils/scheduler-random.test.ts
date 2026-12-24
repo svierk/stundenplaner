@@ -69,26 +69,40 @@ const findLongDays = ({ entries, classes, gradeLevelConfigs }: Plan) =>
     });
   });
 
+/** Lessons of a class at the same time as a subject that is not connected by partners. */
+const findCollidingLessons = ({ entries, subjects }: Plan) =>
+  entries.filter((a) => {
+    const others = entries.filter(
+      (b) => b !== a && b.class_id === a.class_id && timeOf(b) === timeOf(a),
+    );
+    const { parallel_partner_subject_ids } = subjects.find((s) => s.id === a.subject_id)!;
+    return !others.every((b) => parallel_partner_subject_ids.includes(b.subject_id));
+  });
+
 /** Hours that are neither in the plan nor in the warnings, or too many. */
 const findUnreportedHours = ({ entries, warnings, classes, subjects }: Plan) => {
-  const isUnreported = (cls: SchoolClass, subject: Subject) => {
+  const countMissing = (cls: SchoolClass, subject: Subject) => {
     const config = subject.grade_configs.find((g) => g.grade_level === cls.grade_level);
     const needed = subject.excluded_class_ids.includes(cls.id) ? 0 : (config?.hours_per_week ?? 0);
-    const placed = entries.filter((e) => e.class_id === cls.id && e.subject_id === subject.id);
+    const own = entries.filter((e) => e.class_id === cls.id && e.subject_id === subject.id);
+    return needed - own.length;
+  };
+  const countReported = (cls: SchoolClass, subject: Subject) => {
     const start = `Klasse "${cls.name}", Fach "${subject.name}": `;
-    const reported = warnings
+    return warnings
       .filter((w) => w.startsWith(start) && w.includes("nicht einplanbar"))
       .reduce((sum, w) => sum + Number.parseInt(w.slice(start.length)), 0);
-    return placed.length + reported !== needed;
   };
-  // Warnings about a group only name one of its classes, those about two partner subjects
-  // only the first one
-  const checked = subjects.filter(
-    (s) =>
-      s.coupled_class_ids.length === 0 && s.parallel_partner_subject_ids.every((id) => id > s.id),
-  );
+  const isUnreported = (cls: SchoolClass, subject: Subject) => {
+    const missing = countMissing(cls, subject);
+    if (!subject.coupled_class_ids.includes(cls.id)) return missing !== countReported(cls, subject);
+    // A warning about a group only names one of its classes
+    const group = classes.filter((c) => subject.coupled_class_ids.includes(c.id));
+    const reported = group.reduce((sum, c) => sum + countReported(c, subject), 0);
+    return missing < 0 || missing > reported;
+  };
   return classes.flatMap((cls) =>
-    checked.filter((s) => isUnreported(cls, s)).map((s) => `${cls.name}, ${s.name}`),
+    subjects.filter((s) => isUnreported(cls, s)).map((s) => `${cls.name}, ${s.name}`),
   );
 };
 
@@ -116,6 +130,7 @@ describe.each([
     const plan = createPlan(seed, attempts, searchRuns);
     expect(findMisplacedLessons(plan)).toEqual([]);
     expect(findOverloadedTeachers(plan)).toEqual([]);
+    expect(findCollidingLessons(plan)).toEqual([]);
     expect(findLongDays(plan)).toEqual([]);
     expect(findUnreportedHours(plan)).toEqual([]);
     expect(plan.warnings.filter((w) => w.includes("Freistunde"))).toHaveLength(

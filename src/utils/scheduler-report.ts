@@ -135,9 +135,7 @@ export class Report {
 
   private reportParallelClasses(subject: Subject, lessons: DraftEntry[], time: string) {
     const own = lessons.filter((e) => e.subject_id === subject.id);
-    const groups = new Set(
-      own.map((e) => (subject.coupled_class_ids.includes(e.class_id) ? "group" : e.class_id)),
-    );
+    const groups = new Set(own.map((e) => (isCoupled(subject, e.class_id) ? "group" : e.class_id)));
     if (!subject.no_parallel_classes || groups.size <= 1) return;
     this.state.warn(
       `Fach "${subject.name}", ${time}: findet parallel in mehreren Klassen statt (${own.map((e) => e.class_name).join(", ")}).`,
@@ -164,10 +162,10 @@ export class Report {
         .filter((e) => e.class_id === cls.id && e.subject_id === subject.id)
         .map((e) => slotKey(e.day, e.slot));
     for (const subject of this.state.subjects) {
-      if (isCoupled(subject)) continue;
+      if (isCoupled(subject, cls.id)) continue;
       for (const partnerId of subject.parallel_partner_subject_ids) {
         const partner = this.state.getSubject(partnerId);
-        if (!partner || partner.id < subject.id || isCoupled(partner)) continue;
+        if (!partner || partner.id < subject.id || isCoupled(partner, cls.id)) continue;
         const own = getSlots(subject);
         const other = getSlots(partner);
         const [fewer, more] = own.length <= other.length ? [own, other] : [other, own];
