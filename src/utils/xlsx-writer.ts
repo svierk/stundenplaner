@@ -305,7 +305,7 @@ function sheetXml(
     `${XML_HEADER}<worksheet xmlns="${NS_MAIN}">` +
     '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
     `<sheetViews><sheetView showGridLines="0"${isFirst ? ' tabSelected="1"' : ""} workbookViewId="0">${frozen ? paneXml(frozen) : ""}</sheetView></sheetViews>` +
-    `<cols>${sheet.columnWidths.map(columnXml).join("")}</cols><sheetData>${rowsXml(sheet.rowHeights, rows)}</sheetData>` +
+    `<cols>${sheet.columnWidths.map((width, i) => columnXml(width, i)).join("")}</cols><sheetData>${rowsXml(sheet.rowHeights, rows)}</sheetData>` +
     (sheet.isProtected ? '<sheetProtection sheet="1" objects="1" scenarios="1"/>' : "") +
     (sheet.autoFilter ? `<autoFilter ref="${sheet.autoFilter}"/>` : "") +
     listXml("mergeCells", merges) +

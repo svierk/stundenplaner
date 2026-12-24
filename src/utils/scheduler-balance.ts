@@ -129,11 +129,11 @@ export class DayBalance {
     const { day, slot } = donor;
     const sameDay = units.filter((u) => u.day === day);
     const slots = sameDay.map((u) => u.slot);
-    const edges = [Math.min(...slots), Math.max(...slots)];
+    const edges = new Set([Math.min(...slots), Math.max(...slots)]);
     const closers = sameDay
-      .filter((u) => u !== donor && edges.includes(u.slot) && this.isMovable(u))
+      .filter((u) => u !== donor && edges.has(u.slot) && this.isMovable(u))
       .map((unit): UnitMove[] => [{ unit, day, slot }]);
-    return edges.includes(slot) ? [[], ...closers] : closers;
+    return edges.has(slot) ? [[], ...closers] : closers;
   }
 
   private moveDonor(move: UnitMove, closers: UnitMove[][]): boolean {

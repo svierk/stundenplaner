@@ -489,9 +489,9 @@ export class LessonPlacement {
     if (this.state.isParallelRestricted(partner, sk)) return undefined;
     const group = this.state.getCoupledClasses(partner);
     if (group.some((c) => this.state.classStates.get(c.id)!.slots.has(sk))) return undefined;
-    const ids = group.map((c) => c.id);
+    const ids = new Set(group.map((c) => c.id));
     const open = this.assignments.items.filter(
-      (a) => ids.includes(a.cls.id) && a.subject.id === partner.id && a.remaining > 0,
+      (a) => ids.has(a.cls.id) && a.subject.id === partner.id && a.remaining > 0,
     );
     return this.findPartnerTeacher(open, partner, cls, used, position);
   }

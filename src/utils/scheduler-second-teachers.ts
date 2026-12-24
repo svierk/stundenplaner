@@ -284,7 +284,9 @@ export class DoubleStaffing {
    */
   private improve(): boolean {
     let isImproved = false;
-    for (const current of [...this.chosen.values()]) {
+    // A copy, because the loop changes the choices
+    const choices = Array.from(this.chosen.values());
+    for (const current of choices) {
       if (this.chosen.get(current.lesson) !== current) continue;
       this.remove(current);
       const { taken, replaced, replacement } = this.findBestChange(current);

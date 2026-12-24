@@ -57,6 +57,11 @@ const START_TEMPERATURE = 1600;
 const END_TEMPERATURE = 40;
 const MOVES_PER_PACKAGE = 8000;
 
+function wrongHostCost(companion: Companion): number {
+  if (!companion.host || companion.hostTeacher < 0) return 0;
+  return teacherOf(companion.host) === companion.hostTeacher ? 0 : COMPANION_MISSING;
+}
+
 /** Plans all assignments. Hours that would break a rule are left out of the result. */
 export function searchTimetable(input: SearchInput): PlannedHour[] {
   const { teachers, classes, subjects } = input;
@@ -352,11 +357,6 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
   function loadCost(teacher: number): number {
     const even = Math.round((WORKLOAD * workload[teacher] ** 2) / Math.max(1, capacity[teacher]));
     return Math.max(0, load[teacher] - capacity[teacher]) * TEACHER_OVERLOAD + even;
-  }
-
-  function wrongHostCost(companion: Companion): number {
-    if (!companion.host || companion.hostTeacher < 0) return 0;
-    return teacherOf(companion.host) === companion.hostTeacher ? 0 : COMPANION_MISSING;
   }
 
   function companionCost(companion: Companion): number {
