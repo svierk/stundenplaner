@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
-import { BookOpen, Users, GraduationCap, CalendarDays, Settings, LayoutGrid } from "lucide-react";
+import { BookOpen, Users, GraduationCap, Settings, LayoutGrid } from "lucide-react";
+import { TimetableIcon } from "@/components/ui/timetable-icon";
 import { cn } from "@/lib/utils";
 import { version } from "../../../package.json";
 import logo from "../../../src-tauri/icons/icon.svg";
@@ -9,7 +10,7 @@ const navItems = [
   { to: "/subjects", label: "Fächer", icon: BookOpen },
   { to: "/teachers", label: "Lehrkräfte", icon: Users },
   { to: "/classes", label: "Klassen", icon: GraduationCap },
-  { to: "/timetable", label: "Stundenplan", icon: CalendarDays },
+  { to: "/timetable", label: "Stundenplan", icon: TimetableIcon },
   { to: "/settings", label: "Einstellungen", icon: Settings },
 ];
 
