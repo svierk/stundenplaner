@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import { confirm, open, save } from "@tauri-apps/plugin-dialog";
@@ -61,13 +61,14 @@ const timetable = {
 } as unknown as Timetable;
 
 describe("TimetablePage", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     vi.mocked(save).mockResolvedValue("/tmp/plan");
     useClassStore.setState({ classes });
     useTeacherStore.setState({ teachers });
     useTimetableStore.setState({ timetables: [timetable], activeTimetable: timetable });
-    render(<TimetablePage />);
+    // The page loads its data after the first rendering
+    await act(async () => render(<TimetablePage />));
   });
 
   const click = (title: string) => userEvent.click(screen.getByTitle(title));

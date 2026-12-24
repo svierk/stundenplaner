@@ -26,7 +26,7 @@ interface ClassFormProps {
   initial?: SchoolClass;
 }
 
-export function ClassForm({ onClose, onSubmit, initial }: ClassFormProps) {
+export function ClassForm({ onClose, onSubmit, initial }: Readonly<ClassFormProps>) {
   const [name, setName] = useState(initial?.name ?? "");
   const [gradeLevel, setGradeLevel] = useState<GradeLevel>(initial?.grade_level ?? 1);
   const [allowFreePeriods, setAllowFreePeriods] = useState(initial?.allow_free_periods ?? false);

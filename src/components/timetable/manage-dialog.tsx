@@ -13,6 +13,15 @@ import {
 import { Input } from "@/components/ui/input";
 import type { Timetable } from "@/types";
 
+interface ManageDialogProps {
+  timetables: Timetable[];
+  activeId?: number;
+  onClose: () => void;
+  onRename: (timetable: Timetable, name: string) => Promise<void>;
+  onShare: (timetable: Timetable) => void;
+  onDelete: (ids: number[]) => Promise<void>;
+}
+
 /** Lists all timetables to rename, share or delete them. */
 export function ManageDialog({
   timetables,
@@ -21,17 +30,12 @@ export function ManageDialog({
   onRename,
   onShare,
   onDelete,
-}: {
-  timetables: Timetable[];
-  activeId?: number;
-  onClose: () => void;
-  onRename: (timetable: Timetable, name: string) => Promise<void>;
-  onShare: (timetable: Timetable) => void;
-  onDelete: (ids: number[]) => Promise<void>;
-}) {
+}: Readonly<ManageDialogProps>) {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [deleting, setDeleting] = useState(false);
   const [editing, setEditing] = useState<{ id: number; name: string } | null>(null);
+
+  const deleteLabel = selected.size > 0 ? `${selected.size} Löschen` : "Löschen";
 
   const toggleSelect = (id: number) =>
     setSelected((prev) => {
@@ -170,7 +174,7 @@ export function ManageDialog({
             onClick={handleDelete}
           >
             <Trash2 className="h-4 w-4" />
-            {deleting ? "Löschen..." : `${selected.size > 0 ? `${selected.size} ` : ""}Löschen`}
+            {deleting ? "Löschen..." : deleteLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -117,9 +117,8 @@ function getCalculationSheet(layout: OverviewLayout, teacher: string, className:
     // The class: one step per line, i.e. per parallel subject
     let classText = EMPTY;
     for (const line of lines) {
-      const field = (offset: number) =>
-        `INDEX(${rowOf(block.row + line)},${classColumn}${offset > 0 ? `+${offset}` : ""})`;
-      const [subject, first, second] = [field(0), field(1), field(2)];
+      const field = (offset: string) => `INDEX(${rowOf(block.row + line)},${classColumn}${offset})`;
+      const [subject, first, second] = [field(""), field("+1"), field("+2")];
       const e: TimetableEntry | undefined = block.lessons[classIndex]?.[line];
       const text = e ? describeClassLesson(e) : "";
       classText = addStep({
@@ -153,9 +152,10 @@ function getCalculationSheet(layout: OverviewLayout, teacher: string, className:
       );
       const e: TimetableEntry | undefined = lessons[own >= 0 ? own : joined];
       const isJoined = own < 0 && joined >= 0;
+      const joinedLine = isJoined ? JOINED + joined + 1 : 0;
       const line = addStep({
         formula: `IFERROR(MATCH(${choice},${column(1)},0),IFERROR(${JOINED}+MATCH(${choice},${column(2)},0),0))`,
-        value: own >= 0 ? own + 1 : isJoined ? JOINED + joined + 1 : 0,
+        value: own >= 0 ? own + 1 : joinedLine,
       });
       foundLines.push(line);
 
@@ -167,17 +167,16 @@ function getCalculationSheet(layout: OverviewLayout, teacher: string, className:
         `$${columnName(firstColumn + c * columnsPerClass)}$${main.headerRow}`,
       );
       const isSameSubject = text.value !== "" && subject.value === lastSubject.value;
-      const lesson = `${subject.value ? `${subject.value} – ` : ""}${cls.name}`;
+      const lesson = subject.value ? `${subject.value} – ${cls.name}` : cls.name;
+      const extendedText = isSameSubject
+        ? `${text.value}, ${cls.name}`
+        : joinLines(text.value, lesson);
       const nextText = addStep({
         formula:
           `IF(${line.formula}=0,${text.formula},IF(AND(${text.formula}<>"",${subject.formula}=${lastSubject.formula}),` +
           `${text.formula}&", "&${className},${text.formula}&IF(${text.formula}="","",${LINE_BREAK})&` +
           `IF(${subject.formula}="","",${subject.formula}&" – ")&${className}))`,
-        value: !e
-          ? text.value
-          : isSameSubject
-            ? `${text.value}, ${cls.name}`
-            : joinLines(text.value, lesson),
+        value: e ? extendedText : text.value,
       });
 
       const mainTeacher = `INDEX(${column(1)},${line.formula}-${JOINED})`;
@@ -223,7 +222,7 @@ function getCalculationSheet(layout: OverviewLayout, teacher: string, className:
     name: CALCULATION_SHEET,
     isHidden: true,
     columnWidths: [24, 24, 12, 24, 14],
-    rowHeights: Array<number>(CALCULATION_HEADER_ROW + blocks.length).fill(15),
+    rowHeights: new Array<number>(CALCULATION_HEADER_ROW + blocks.length).fill(15),
     cells,
   };
 }
@@ -360,10 +359,10 @@ function getPlanSheet(
     isProtected: true,
     columnWidths: [
       10,
-      ...Array<number>(WEEKDAYS.length).fill(25),
-      ...Array<number>(WEEKDAYS.length).fill(0),
+      ...new Array<number>(WEEKDAYS.length).fill(25),
+      ...new Array<number>(WEEKDAYS.length).fill(0),
     ],
-    rowHeights: [26, 18, 8, 22, 8, 24, ...Array<number>(lastSlot).fill(54)],
+    rowHeights: [26, 18, 8, 22, 8, 24, ...new Array<number>(lastSlot).fill(54)],
     cells,
     dropdowns: [{ ranges: [CHOICE.replace(/\$/g, "")], source: options.list }],
     // The first rule that applies wins
@@ -397,7 +396,7 @@ export function getOverviewPlans(layout: OverviewLayout): { plans: Sheet[]; calc
   const ownClass = teacher?.is_class_teacher
     ? classes.find((c) => c.id === teacher.own_class_id)
     : undefined;
-  const classTeacher = teachers.find((t) => t.is_class_teacher && cls && t.own_class_id === cls.id);
+  const classTeacher = teachers.find((t) => t.is_class_teacher && t.own_class_id === cls?.id);
   const classTeacherKey = find(distribution.classTeachers, CHOICE, distribution.classNames);
 
   return {

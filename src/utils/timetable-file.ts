@@ -107,7 +107,7 @@ const isTeacher = (t: Record<string, unknown>) =>
     "free_slots",
     "training_subjects",
   ]);
-const DOUBLE_STAFF_KINDS = ["normal", "mentored", "observation", "guided"];
+const DOUBLE_STAFF_KINDS = new Set(["normal", "mentored", "observation", "guided"]);
 
 /** Reads a file and checks everything the import relies on. Throws a message for the user. */
 export function parseTimetableFile(text: string): TimetableFile {
@@ -149,7 +149,7 @@ export function parseTimetableFile(text: string): TimetableFile {
     typeof e.is_double_staffed === "boolean" &&
     (e.second_teacher_id === undefined || teacherIds.has(e.second_teacher_id)) &&
     (e.second_teacher_kind === undefined ||
-      DOUBLE_STAFF_KINDS.includes(e.second_teacher_kind as string));
+      DOUBLE_STAFF_KINDS.has(e.second_teacher_kind as string));
   if (
     !isText(data.name) ||
     typeof data.school_year !== "string" ||

@@ -8,6 +8,7 @@ import { useClassStore } from "@/stores/class-store";
 import { useToast } from "@/hooks/use-toast";
 import { confirmAction } from "@/utils/confirm-action";
 import { loadData } from "@/utils/load-data";
+import { ListState } from "@/components/ui/list-state";
 import { NoMatchesRow, SearchField } from "@/components/ui/search-field";
 import { SortHeader } from "@/components/ui/sort-header";
 import { matchesSearch } from "@/utils/search";
@@ -17,7 +18,7 @@ import type { Subject, SubjectCategory } from "@/types";
 const getCategoryLabel = (category: SubjectCategory) =>
   SUBJECT_CATEGORIES.find((c) => c.value === category)?.label ?? category;
 
-function CategoryBadge({ category }: { category: SubjectCategory }) {
+function CategoryBadge({ category }: Readonly<{ category: SubjectCategory }>) {
   const styles: Record<string, string> = {
     main: "bg-blue-100 text-blue-800 border-blue-200",
     minor: "bg-gray-100 text-gray-700 border-gray-200",
@@ -137,102 +138,94 @@ export function SubjectsPage() {
         </Button>
       </div>
 
-      {loading ? (
-        <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">
-          Laden...
-        </div>
-      ) : subjects.length === 0 ? (
-        <div className="flex flex-col items-center justify-center h-48 gap-3 text-gray-400 border border-gray-200 rounded-lg bg-white">
-          <BookOpen className="h-8 w-8 opacity-30" />
-          <p className="text-sm">Noch keine Fächer angelegt</p>
-          <Button variant="outline" size="sm" onClick={() => setDialogOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Erstes Fach anlegen
-          </Button>
-        </div>
-      ) : (
-        <>
-          <SearchField label="Suche nach Fach" value={search} onChange={setSearch} />
-          <div className="rounded-lg border border-gray-200 overflow-hidden bg-white shadow-sm">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-gray-50 border-b border-gray-200">
-                  <SortHeader
-                    label="Fach"
-                    sortKey="name"
-                    currentKey={sortKey}
-                    currentDir={sortDir}
-                    onSort={handleSort}
-                  />
-                  <SortHeader
-                    label="Klassenstufen"
-                    sortKey="grades"
-                    currentKey={sortKey}
-                    currentDir={sortDir}
-                    onSort={handleSort}
-                  />
-                  <SortHeader
-                    label="Kategorie"
-                    sortKey="category"
-                    currentKey={sortKey}
-                    currentDir={sortDir}
-                    onSort={handleSort}
-                  />
-                  <th className="p-3 w-24"></th>
+      <ListState
+        loading={loading}
+        isEmpty={subjects.length === 0}
+        icon={BookOpen}
+        emptyText="Noch keine Fächer angelegt"
+        createLabel="Erstes Fach anlegen"
+        onCreate={() => setDialogOpen(true)}
+      >
+        <SearchField label="Suche nach Fach" value={search} onChange={setSearch} />
+        <div className="rounded-lg border border-gray-200 overflow-hidden bg-white shadow-sm">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-gray-50 border-b border-gray-200">
+                <SortHeader
+                  label="Fach"
+                  sortKey="name"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortHeader
+                  label="Klassenstufen"
+                  sortKey="grades"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortHeader
+                  label="Kategorie"
+                  sortKey="category"
+                  currentKey={sortKey}
+                  currentDir={sortDir}
+                  onSort={handleSort}
+                />
+                <th className="p-3 w-24"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.length === 0 && <NoMatchesRow search={search} colSpan={4} />}
+              {visible.map((subject) => (
+                <tr
+                  key={subject.id}
+                  className="border-t hover:bg-blue-50/60 transition-colors cursor-default"
+                >
+                  <td className="p-3 font-medium">{subject.name}</td>
+                  <td className="p-3">
+                    <div className="flex gap-1 flex-wrap">
+                      {subject.grade_configs.map((gc) => (
+                        <Badge key={gc.grade_level} variant="secondary">
+                          Kl. {gc.grade_level}
+                          {gc.category_override && (
+                            <span className="ml-1 opacity-60">
+                              ({getCategoryLabel(gc.category_override)})
+                            </span>
+                          )}
+                        </Badge>
+                      ))}
+                    </div>
+                  </td>
+                  <td className="p-3">
+                    <CategoryBadge category={subject.category} />
+                  </td>
+                  <td className="p-3">
+                    <div className="flex gap-1 justify-end">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`${subject.name} bearbeiten`}
+                        onClick={() => openEdit(subject)}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`${subject.name} löschen`}
+                        onClick={() => handleDelete(subject)}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {visible.length === 0 && <NoMatchesRow search={search} colSpan={4} />}
-                {visible.map((subject) => (
-                  <tr
-                    key={subject.id}
-                    className="border-t hover:bg-blue-50/60 transition-colors cursor-default"
-                  >
-                    <td className="p-3 font-medium">{subject.name}</td>
-                    <td className="p-3">
-                      <div className="flex gap-1 flex-wrap">
-                        {subject.grade_configs.map((gc) => (
-                          <Badge key={gc.grade_level} variant="secondary">
-                            Kl. {gc.grade_level}
-                            {gc.category_override && (
-                              <span className="ml-1 opacity-60">
-                                ({getCategoryLabel(gc.category_override)})
-                              </span>
-                            )}
-                          </Badge>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="p-3">
-                      <CategoryBadge category={subject.category} />
-                    </td>
-                    <td className="p-3">
-                      <div className="flex gap-1 justify-end">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`${subject.name} bearbeiten`}
-                          onClick={() => openEdit(subject)}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`${subject.name} löschen`}
-                          onClick={() => handleDelete(subject)}
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </ListState>
 
       {/* Mounted anew each time, so that it starts without the previous input */}
       {dialogOpen && (

@@ -17,7 +17,7 @@ import { writeWorkbook, type Cell, type CellStyle, type Sheet, type TextRun } fr
 const COLUMNS_PER_DAY = 2;
 const LAST_COLUMN = 1 + WEEKDAYS.length * COLUMNS_PER_DAY;
 // Together these sizes fill a landscape A4 page
-const COLUMN_WIDTHS = [6, ...Array<number>(LAST_COLUMN - 1).fill(12.7)];
+const COLUMN_WIDTHS = [6, ...new Array<number>(LAST_COLUMN - 1).fill(12.7)];
 const SLOT_HEIGHT = 60;
 
 const subjectRun = (part: LessonPart, size: number): TextRun => ({
@@ -126,7 +126,7 @@ function getPlanSheet(plan: Plan): Sheet {
     const mostParts = Math.max(...days.map((parts) => parts.length));
     const rowSpan = mostParts > COLUMNS_PER_DAY ? mostParts : 1;
     const row = rowHeights.length + 1;
-    rowHeights.push(...Array<number>(rowSpan).fill(SLOT_HEIGHT / rowSpan));
+    rowHeights.push(...new Array<number>(rowSpan).fill(SLOT_HEIGHT / rowSpan));
     cells.push({
       row,
       col: 1,

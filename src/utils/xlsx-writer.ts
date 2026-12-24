@@ -98,23 +98,29 @@ const escapeXml = (text: string) =>
 export function columnName(col: number): string {
   let name = "";
   for (let n = col; n > 0; n = Math.floor((n - 1) / 26)) {
-    name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
+    name = String.fromCodePoint(65 + ((n - 1) % 26)) + name;
   }
   return name;
+}
+
+function trimApostrophes(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && text[start] === "'") start++;
+  while (end > start && text[end - 1] === "'") end--;
+  return text.slice(start, end);
 }
 
 /** Excel allows at most 31 characters, forbids some of them and compares names without case. */
 function uniqueSheetNames(names: string[]): string[] {
   const used = new Set<string>();
   return names.map((name) => {
-    const base =
-      name
-        .replace(/[[\]:*?/\\]/g, "-")
-        .replace(/^'+|'+$/g, "")
-        .trim() || "Tabelle";
+    const base = trimApostrophes(name.replace(/[[\]:*?/\\]/g, "-")).trim() || "Tabelle";
     let candidate = base.slice(0, 31);
-    for (let i = 2; used.has(candidate.toLowerCase()); i++) {
-      const suffix = ` (${i})`;
+    let number = 1;
+    while (used.has(candidate.toLowerCase())) {
+      number++;
+      const suffix = ` (${number})`;
       candidate = base.slice(0, 31 - suffix.length) + suffix;
     }
     used.add(candidate.toLowerCase());
@@ -138,12 +144,14 @@ function indexOf(list: string[], item: string): number {
 
 /** Collects the distinct styles of a workbook; cells refer to them by index. */
 class StyleSheet {
-  private fonts = [fontXml("font", {})];
+  private readonly fonts = [fontXml("font", {})];
   // The first two fills are reserved by Excel
-  private fills = ["none", "gray125"].map((p) => `<fill><patternFill patternType="${p}"/></fill>`);
-  private borders = ["<border><left/><right/><top/><bottom/><diagonal/></border>"];
-  private highlights: string[] = [];
-  private formats = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
+  private readonly fills = ["none", "gray125"].map(
+    (p) => `<fill><patternFill patternType="${p}"/></fill>`,
+  );
+  private readonly borders = ["<border><left/><right/><top/><bottom/><diagonal/></border>"];
+  private readonly highlights: string[] = [];
+  private readonly formats = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
 
   add(style: CellStyle): number {
     const font = indexOf(this.fonts, fontXml("font", style.font ?? {}));
@@ -217,18 +225,20 @@ function cellXml(
     typeof value === "string"
       ? textXml(value)
       : value.map((run) => `<r>${fontXml("rPr", run)}${textXml(run.text)}</r>`).join("");
-  return `<c r="${ref}" s="${styleIndex}" t="s"><v>${indexOf(sharedStrings, `<si>${content}</si>`)}</v></c>`;
+  const stringIndex = indexOf(sharedStrings, `<si>${content}</si>`);
+  return `<c r="${ref}" s="${styleIndex}" t="s"><v>${stringIndex}</v></c>`;
 }
 
-function sheetXml(
-  sheet: Sheet,
-  styles: StyleSheet,
-  sharedStrings: string[],
-  isFirst: boolean,
-): string {
+function mergeXml({ row, col, rowSpan = 1, colSpan = 1 }: Cell): string[] {
+  if (rowSpan === 1 && colSpan === 1) return [];
+  const end = `${columnName(col + colSpan - 1)}${row + rowSpan - 1}`;
+  return [`<mergeCell ref="${columnName(col)}${row}:${end}"/>`];
+}
+
+/** The cells by row and column and the merged ranges. */
+function collectCells(cells: Cell[], styles: StyleSheet, sharedStrings: string[]) {
   const rows = new Map<number, Map<number, string>>();
-  const merges: string[] = [];
-  for (const cell of sheet.cells) {
+  for (const cell of cells) {
     const { row, col, rowSpan = 1, colSpan = 1 } = cell;
     const styleIndex = styles.add(cell.style ?? {});
     // Every cell of a merged range needs the style, otherwise its outer border is incomplete
@@ -239,62 +249,68 @@ function sheetXml(
         rows.get(r)!.set(c, cellXml(`${columnName(c)}${r}`, styleIndex, content, sharedStrings));
       }
     }
-    if (rowSpan > 1 || colSpan > 1) {
-      const end = `${columnName(col + colSpan - 1)}${row + rowSpan - 1}`;
-      merges.push(`<mergeCell ref="${columnName(col)}${row}:${end}"/>`);
-    }
   }
+  return { rows, merges: cells.flatMap(mergeXml) };
+}
 
-  const colsXml = sheet.columnWidths
-    .map(
-      (width, i) =>
-        `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"${width === 0 ? ' hidden="1"' : ""}/>`,
-    )
-    .join("");
-  const rowsXml = sheet.rowHeights
+const columnXml = (width: number, i: number) =>
+  `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"` +
+  `${width === 0 ? ' hidden="1"' : ""}/>`;
+
+function paneXml({ rows, columns }: { rows: number; columns: number }): string {
+  const split = columns > 0 ? ` xSplit="${columns}"` : "";
+  return (
+    `<pane${split} ySplit="${rows}" topLeftCell="${columnName(columns + 1)}${rows + 1}" ` +
+    `activePane="${columns > 0 ? "bottomRight" : "bottomLeft"}" state="frozen"/>`
+  );
+}
+
+/** An element with its number of entries. Excel does not accept empty ones. */
+const listXml = (tag: string, items: string[]) =>
+  items.length > 0 ? `<${tag} count="${items.length}">${items.join("")}</${tag}>` : "";
+
+function rowsXml(rowHeights: number[], rows: Map<number, Map<number, string>>): string {
+  return rowHeights
     .map((height, i) => {
       const cells = [...(rows.get(i + 1) ?? [])].sort(([a], [b]) => a - b).map(([, xml]) => xml);
       return `<row r="${i + 1}" ht="${height}" customHeight="1">${cells.join("")}</row>`;
     })
     .join("");
+}
 
+const highlightXml = (highlight: Highlight, styleIndex: number, i: number) =>
+  `<conditionalFormatting sqref="${highlight.range}"><cfRule type="expression" ` +
+  `dxfId="${styleIndex}" priority="${i + 1}">` +
+  `<formula>${escapeXml(highlight.formula)}</formula></cfRule></conditionalFormatting>`;
+
+function sheetXml(
+  sheet: Sheet,
+  styles: StyleSheet,
+  sharedStrings: string[],
+  isFirst: boolean,
+): string {
+  const { rows, merges } = collectCells(sheet.cells, styles, sharedStrings);
   const { frozen, dropdowns = [], highlights = [] } = sheet;
-  const paneXml = frozen
-    ? `<pane${frozen.columns > 0 ? ` xSplit="${frozen.columns}"` : ""} ySplit="${frozen.rows}" ` +
-      `topLeftCell="${columnName(frozen.columns + 1)}${frozen.rows + 1}" ` +
-      `activePane="${frozen.columns > 0 ? "bottomRight" : "bottomLeft"}" state="frozen"/>`
-    : "";
   const highlightsXml = highlights
-    .map(
-      (highlight, i) =>
-        `<conditionalFormatting sqref="${highlight.range}"><cfRule type="expression" ` +
-        `dxfId="${styles.addHighlight(highlight)}" priority="${i + 1}">` +
-        `<formula>${escapeXml(highlight.formula)}</formula></cfRule></conditionalFormatting>`,
-    )
+    .map((highlight, i) => highlightXml(highlight, styles.addHighlight(highlight), i))
     .join("");
-  const dropdownsXml = dropdowns
-    .map(
-      ({ ranges, source }) =>
-        `<dataValidation type="list" allowBlank="1" sqref="${ranges.join(" ")}">` +
-        `<formula1>${escapeXml(source)}</formula1></dataValidation>`,
-    )
-    .join("");
+  const validations = dropdowns.map(
+    ({ ranges, source }) =>
+      `<dataValidation type="list" allowBlank="1" sqref="${ranges.join(" ")}">` +
+      `<formula1>${escapeXml(source)}</formula1></dataValidation>`,
+  );
 
   // The order of these elements is fixed by the file format
   return (
     `${XML_HEADER}<worksheet xmlns="${NS_MAIN}">` +
     '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
-    `<sheetViews><sheetView showGridLines="0"${isFirst ? ' tabSelected="1"' : ""} workbookViewId="0">${paneXml}</sheetView></sheetViews>` +
-    `<cols>${colsXml}</cols><sheetData>${rowsXml}</sheetData>` +
+    `<sheetViews><sheetView showGridLines="0"${isFirst ? ' tabSelected="1"' : ""} workbookViewId="0">${frozen ? paneXml(frozen) : ""}</sheetView></sheetViews>` +
+    `<cols>${sheet.columnWidths.map(columnXml).join("")}</cols><sheetData>${rowsXml(sheet.rowHeights, rows)}</sheetData>` +
     (sheet.isProtected ? '<sheetProtection sheet="1" objects="1" scenarios="1"/>' : "") +
     (sheet.autoFilter ? `<autoFilter ref="${sheet.autoFilter}"/>` : "") +
-    (merges.length > 0
-      ? `<mergeCells count="${merges.length}">${merges.join("")}</mergeCells>`
-      : "") +
+    listXml("mergeCells", merges) +
     highlightsXml +
-    (dropdowns.length > 0
-      ? `<dataValidations count="${dropdowns.length}">${dropdownsXml}</dataValidations>`
-      : "") +
+    listXml("dataValidations", validations) +
     '<printOptions horizontalCentered="1"/>' +
     '<pageMargins left="0.4" right="0.4" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>' +
     `<pageSetup paperSize="${sheet.paper === "a3" ? 8 : 9}" orientation="landscape" fitToWidth="1" fitToHeight="1"/>` +
@@ -312,14 +328,15 @@ export function writeWorkbook(
   const names = uniqueSheetNames(sheets.map((s) => s.name));
   const definedNamesXml = [
     // Excel expects this hidden name for every filter
-    ...sheets.flatMap(({ autoFilter }, i) =>
-      autoFilter
-        ? [
-            `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">` +
-              `'${escapeXml(names[i].replace(/'/g, "''"))}'!${autoFilter.replace(/([A-Z]+)(\d+)/g, "$$$1$$$2")}</definedName>`,
-          ]
-        : [],
-    ),
+    ...sheets.flatMap(({ autoFilter }, i) => {
+      if (!autoFilter) return [];
+      const sheetName = escapeXml(names[i].replace(/'/g, "''"));
+      const absolute = autoFilter.replace(/[A-Z]+|\d+/g, "$$$&");
+      return [
+        `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">` +
+          `'${sheetName}'!${absolute}</definedName>`,
+      ];
+    }),
     ...Object.entries(definedNames).map(
       ([name, range]) => `<definedName name="${name}">${escapeXml(range)}</definedName>`,
     ),
@@ -350,7 +367,8 @@ export function writeWorkbook(
             `<sheet name="${escapeXml(n)}" sheetId="${i + 1}"${sheets[i].isHidden ? ' state="hidden"' : ""} r:id="rId${i + 1}"/>`,
         )
         .join("") +
-      `</sheets>${definedNamesXml ? `<definedNames>${definedNamesXml}</definedNames>` : ""}` +
+      "</sheets>" +
+      (definedNamesXml && `<definedNames>${definedNamesXml}</definedNames>`) +
       // The results in the file are only for viewers that cannot calculate
       '<calcPr fullCalcOnLoad="1"/></workbook>',
     "xl/_rels/workbook.xml.rels":

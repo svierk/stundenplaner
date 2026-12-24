@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarDays, Play, Trash2, Loader2, Settings2, Table2, Upload } from "lucide-react";
 import { ExportButtons, type ExportFormat } from "@/components/timetable/export-buttons";
 import { getClassParts, getTeacherParts } from "@/components/timetable/lesson-parts";
-import { LessonTile, TILE_HEIGHT } from "@/components/timetable/lesson-tile";
+import { LessonTile } from "@/components/timetable/lesson-tile";
 import { ManageDialog } from "@/components/timetable/manage-dialog";
+import { TimetableGrid } from "@/components/timetable/timetable-grid";
 import { WarningsPanel } from "@/components/timetable/warnings-panel";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile } from "@tauri-apps/plugin-fs";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -28,6 +28,7 @@ import { useToast } from "@/hooks/use-toast";
 import { confirmAction } from "@/utils/confirm-action";
 import { loadData } from "@/utils/load-data";
 import { generateTimetable } from "@/utils/scheduler";
+import { isValidSwap } from "@/utils/swap-lessons";
 import { importTimetable } from "@/services/timetable-import";
 import { exportClassPlans, exportTeacherPlans } from "@/utils/excel-export";
 import { exportOverview } from "@/utils/overview-export";
@@ -38,7 +39,6 @@ import {
   TIMETABLE_FILE_EXTENSION,
 } from "@/utils/timetable-file";
 import {
-  countWeeklyHours,
   getClassEntries,
   getClassPlans,
   getExportFileName,
@@ -47,108 +47,9 @@ import {
   getTeacherPlans,
   type Plan,
 } from "@/utils/timetable-plan";
-import { WEEKDAYS } from "@/types";
-import type { SchoolClass, Subject, Teacher, Timetable, TimetableEntry, Weekday } from "@/types";
+import type { SchoolClass, Teacher, Timetable, TimetableEntry } from "@/types";
 
 const TIMETABLE_FILE_FILTER = { name: "Stundenplan", extensions: [TIMETABLE_FILE_EXTENSION] };
-
-function isValidSwap(
-  src: TimetableEntry,
-  tgt: TimetableEntry,
-  allEntries: TimetableEntry[],
-  subjects: Subject[],
-): boolean {
-  const sS = subjects.find((s) => s.id === src.subject_id);
-  const sT = subjects.find((s) => s.id === tgt.subject_id);
-  if (!sS || !sT) return true;
-
-  const { day: dS, slot: slS } = src;
-  const { day: dT, slot: slT } = tgt;
-
-  // Remaining entries at each slot after the swap (the departing entry is gone)
-  const atTargetAfter = allEntries.filter((e) => e.day === dT && e.slot === slT && e.id !== tgt.id);
-  const atSourceAfter = allEntries.filter((e) => e.day === dS && e.slot === slS && e.id !== src.id);
-
-  // ── Source subject moving to target slot ─────────────────────────────────
-
-  if (sS.allowed_days.length > 0 && !sS.allowed_days.includes(dT)) return false;
-  if (sS.allowed_slots.length > 0 && !sS.allowed_slots.includes(slT)) return false;
-
-  // Coupled groups can't be partially moved — one class can't be separated from the others
-  if (sS.coupled_class_ids.length > 0) return false;
-
-  // All parallel partners must already be present at the target slot for the same class
-  for (const pId of sS.parallel_partner_subject_ids) {
-    if (!atTargetAfter.some((e) => e.class_id === src.class_id && e.subject_id === pId))
-      return false;
-  }
-
-  if (sS.no_parallel_classes) {
-    // No other class may have the same subject at the target slot
-    if (atTargetAfter.some((e) => e.subject_id === sS.id && e.class_id !== src.class_id))
-      return false;
-    // No explicitly listed subject may be at the target slot
-    if (sS.no_parallel_subject_ids.some((id) => atTargetAfter.some((e) => e.subject_id === id)))
-      return false;
-  }
-
-  if (sS.no_double_periods) {
-    const othersOnDay = allEntries.filter(
-      (e) =>
-        e.class_id === src.class_id && e.subject_id === sS.id && e.day === dT && e.id !== src.id,
-    );
-    if (othersOnDay.some((e) => Math.abs(e.slot - slT) === 1)) return false;
-  }
-
-  if (sS.no_repeat_per_day) {
-    if (
-      allEntries.some(
-        (e) =>
-          e.class_id === src.class_id && e.subject_id === sS.id && e.day === dT && e.id !== src.id,
-      )
-    )
-      return false;
-  }
-
-  // ── Target subject moving to source slot ─────────────────────────────────
-
-  if (sT.allowed_days.length > 0 && !sT.allowed_days.includes(dS)) return false;
-  if (sT.allowed_slots.length > 0 && !sT.allowed_slots.includes(slS)) return false;
-
-  if (sT.coupled_class_ids.length > 0) return false;
-
-  for (const pId of sT.parallel_partner_subject_ids) {
-    if (!atSourceAfter.some((e) => e.class_id === tgt.class_id && e.subject_id === pId))
-      return false;
-  }
-
-  if (sT.no_parallel_classes) {
-    if (atSourceAfter.some((e) => e.subject_id === sT.id && e.class_id !== tgt.class_id))
-      return false;
-    if (sT.no_parallel_subject_ids.some((id) => atSourceAfter.some((e) => e.subject_id === id)))
-      return false;
-  }
-
-  if (sT.no_double_periods) {
-    const othersOnDay = allEntries.filter(
-      (e) =>
-        e.class_id === tgt.class_id && e.subject_id === sT.id && e.day === dS && e.id !== tgt.id,
-    );
-    if (othersOnDay.some((e) => Math.abs(e.slot - slS) === 1)) return false;
-  }
-
-  if (sT.no_repeat_per_day) {
-    if (
-      allEntries.some(
-        (e) =>
-          e.class_id === tgt.class_id && e.subject_id === sT.id && e.day === dS && e.id !== tgt.id,
-      )
-    )
-      return false;
-  }
-
-  return true;
-}
 
 export function TimetablePage() {
   const { subjects, fetch: fetchSubjects } = useSubjectStore();
@@ -665,184 +566,5 @@ export function TimetablePage() {
         </div>
       )}
     </div>
-  );
-}
-
-function TimetableGrid({
-  title,
-  onExport,
-  entries,
-  maxSlot,
-  renderCell,
-  onCellDragStart,
-  onCellDrop,
-  onDragEnd,
-  cellDragState,
-}: {
-  title: string;
-  onExport: (format: ExportFormat) => void;
-  entries: TimetableEntry[];
-  maxSlot: number;
-  renderCell: (lessons: TimetableEntry[]) => ReactNode;
-  onCellDragStart?: (day: Weekday, slot: number) => void;
-  onCellDrop?: (day: Weekday, slot: number) => void;
-  onDragEnd?: () => void;
-  cellDragState?: (day: Weekday, slot: number) => "source" | "valid-target" | null;
-}) {
-  const weeklyHours = countWeeklyHours(entries);
-  // Pointer-based drag: bypasses WKWebView's HTML5 D&D interception
-  const draggingRef = useRef(false);
-  const ghostRef = useRef<HTMLDivElement | null>(null);
-  const dragOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-
-  const removeGhost = () => {
-    ghostRef.current?.remove();
-    ghostRef.current = null;
-  };
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>, day: Weekday, slot: number) => {
-    if (!onCellDragStart) return;
-    e.preventDefault();
-    const el = e.currentTarget as HTMLDivElement;
-    el.setPointerCapture(e.pointerId);
-    el.style.cursor = "grabbing";
-    draggingRef.current = true;
-    onCellDragStart(day, slot);
-
-    // Build floating ghost that follows the cursor
-    const rect = el.getBoundingClientRect();
-    dragOffsetRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-    const ghost = el.cloneNode(true) as HTMLDivElement;
-    ghost.style.cssText = `
-      position: fixed;
-      left: ${rect.left}px;
-      top: ${rect.top}px;
-      width: ${rect.width}px;
-      pointer-events: none;
-      opacity: 0.9;
-      z-index: 9999;
-      transform: rotate(2deg) scale(1.05);
-      box-shadow: 0 8px 24px rgba(0,0,0,0.18);
-      border-radius: 6px;
-      transition: none;
-    `;
-    document.body.appendChild(ghost);
-    ghostRef.current = ghost;
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!draggingRef.current || !ghostRef.current) return;
-    const { x, y } = dragOffsetRef.current;
-    ghostRef.current.style.left = `${e.clientX - x}px`;
-    ghostRef.current.style.top = `${e.clientY - y}px`;
-  };
-
-  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!draggingRef.current) return;
-    draggingRef.current = false;
-    removeGhost();
-    (e.currentTarget as HTMLDivElement).style.cursor = "grab";
-    (e.currentTarget as HTMLDivElement).releasePointerCapture(e.pointerId);
-
-    // Find which table cell is under the cursor at release
-    const els = document.elementsFromPoint(e.clientX, e.clientY);
-    const targetTd = els.find(
-      (el) => el instanceof HTMLTableCellElement && el.hasAttribute("data-day"),
-    ) as HTMLTableCellElement | undefined;
-
-    if (targetTd && onCellDrop) {
-      const targetDay = Number(targetTd.dataset.day) as Weekday;
-      const targetSlot = Number(targetTd.dataset.slot);
-      onCellDrop(targetDay, targetSlot);
-    } else {
-      onDragEnd?.();
-    }
-  };
-
-  const handlePointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!draggingRef.current) return;
-    draggingRef.current = false;
-    removeGhost();
-    (e.currentTarget as HTMLDivElement).style.cursor = "grab";
-    onDragEnd?.();
-  };
-
-  return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
-        <div className="flex flex-wrap items-baseline gap-x-3">
-          <CardTitle className="text-base">{title}</CardTitle>
-          <span className="whitespace-nowrap text-sm text-muted-foreground">
-            {weeklyHours} {weeklyHours === 1 ? "Wochenstunde" : "Wochenstunden"}
-          </span>
-        </div>
-        <div className="flex">
-          <ExportButtons
-            subject={title}
-            variant="ghost"
-            size="sm"
-            disabled={entries.length === 0}
-            onExport={onExport}
-          />
-        </div>
-      </CardHeader>
-      <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse table-fixed">
-            <thead>
-              <tr className="bg-muted/50">
-                <th className="text-left p-2 font-medium border-b border-r w-16">Std.</th>
-                {WEEKDAYS.map((wd) => (
-                  <th key={wd.value} className="text-center p-2 font-medium border-b border-r">
-                    {wd.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {Array.from({ length: maxSlot }, (_, i) => i + 1).map((slot) => (
-                <tr key={slot} className="border-b">
-                  <td className="p-2 text-center font-medium text-muted-foreground border-r bg-muted/20">
-                    {slot}.
-                  </td>
-                  {([1, 2, 3, 4, 5] as Weekday[]).map((day) => {
-                    const lessons = entries.filter((e) => e.day === day && e.slot === slot);
-                    const ds = cellDragState ? cellDragState(day, slot) : null;
-                    const isValidTarget = ds === "valid-target";
-                    return (
-                      <td
-                        key={day}
-                        data-day={day}
-                        data-slot={slot}
-                        className={`p-1 border-r align-top transition-colors${isValidTarget ? " bg-blue-50" : ""}`}
-                      >
-                        {lessons.length > 0 ? (
-                          <div
-                            className={`rounded ${TILE_HEIGHT}${ds === "source" ? " opacity-50" : ds === "valid-target" ? " ring-2 ring-blue-400" : ""}`}
-                            onPointerDown={
-                              onCellDragStart ? (e) => handlePointerDown(e, day, slot) : undefined
-                            }
-                            onPointerMove={onCellDragStart ? handlePointerMove : undefined}
-                            onPointerUp={onCellDragStart ? handlePointerUp : undefined}
-                            onPointerCancel={onCellDragStart ? handlePointerCancel : undefined}
-                            style={
-                              onCellDragStart ? { cursor: "grab", userSelect: "none" } : undefined
-                            }
-                          >
-                            {renderCell(lessons)}
-                          </div>
-                        ) : (
-                          <div className={TILE_HEIGHT} />
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </CardContent>
-    </Card>
   );
 }
