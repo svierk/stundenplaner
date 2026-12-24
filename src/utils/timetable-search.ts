@@ -62,6 +62,11 @@ function wrongHostCost(companion: Companion): number {
   return teacherOf(companion.host) === companion.hostTeacher ? 0 : COMPANION_MISSING;
 }
 
+function companionCost(companion: Companion): number {
+  const seated = !!companion.host && companion.host.pack.position >= 0;
+  return (seated ? 0 : COMPANION_MISSING) + wrongHostCost(companion);
+}
+
 /** Plans all assignments. Hours that would break a rule are left out of the result. */
 export function searchTimetable(input: SearchInput): PlannedHour[] {
   const { teachers, classes, subjects } = input;
@@ -357,11 +362,6 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
   function loadCost(teacher: number): number {
     const even = Math.round((WORKLOAD * workload[teacher] ** 2) / Math.max(1, capacity[teacher]));
     return Math.max(0, load[teacher] - capacity[teacher]) * TEACHER_OVERLOAD + even;
-  }
-
-  function companionCost(companion: Companion): number {
-    const seated = !!companion.host && companion.host.pack.position >= 0;
-    return (seated ? 0 : COMPANION_MISSING) + wrongHostCost(companion);
   }
 
   function parallelCost(subject: number, position: number): number {
