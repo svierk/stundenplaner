@@ -140,6 +140,7 @@ describe("hours of a trainee in a coupled subject", () => {
           observation_hours: 0,
           guided_hours: 0,
           independent_class_ids,
+          observation_teacher_ids: [],
         },
       ],
     });

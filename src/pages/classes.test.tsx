@@ -163,6 +163,18 @@ describe("ClassesPage", () => {
     expect(firstColumn()).toEqual(["1a", "2a"]);
   });
 
+  it("shows all class teachers of a class", async () => {
+    await createClasses();
+    const [{ id }] = await db.getClasses();
+    const second = { last_name: "Berg", abbreviation: "Be", is_class_teacher: true };
+    await db.createTeacher(teacherData({ ...second, own_class_id: id }));
+    renderPage(<ClassesPage />);
+    expect(await screen.findByText("Abel, Kim")).toBeVisible();
+    expect(screen.getByText("Berg, Kim")).toBeVisible();
+    await fill(screen.getByRole("searchbox"), "Berg");
+    expect(firstColumn()).toEqual(["1a"]);
+  });
+
   it("ends the search after creating a class", async () => {
     await createClasses();
     renderPage(<ClassesPage />);

@@ -16,6 +16,13 @@ import { matchesSearch } from "@/utils/search";
 import { WEEKDAYS } from "@/types";
 import type { Teacher } from "@/types";
 
+/** The hours a teacher does not have to teach, with the reason if there is one. */
+function describeReduction(teacher: Teacher): string {
+  const { additional_duty_name: reason, additional_duty_hours: hours } = teacher;
+  if (hours === 0) return "–";
+  return reason ? `${reason} (${hours}h)` : `${hours}h`;
+}
+
 export function TeachersPage() {
   const { teachers, loading, fetch, create, update, remove } = useTeacherStore();
   const { subjects, fetch: fetchSubjects } = useSubjectStore();
@@ -107,7 +114,7 @@ export function TeachersPage() {
       case "class":
         return (a.own_class_name ?? "").localeCompare(b.own_class_name ?? "") * dir;
       case "duty":
-        return (a.additional_duty_name ?? "").localeCompare(b.additional_duty_name ?? "") * dir;
+        return (a.additional_duty_hours - b.additional_duty_hours) * dir;
       default:
         return 0;
     }
@@ -181,7 +188,7 @@ export function TeachersPage() {
                   onSort={handleSort}
                 />
                 <SortHeader
-                  label="Zusatzaufgabe"
+                  label="Ermäßigungsstunden"
                   sortKey="duty"
                   currentKey={sortKey}
                   currentDir={sortDir}
@@ -232,11 +239,7 @@ export function TeachersPage() {
                       </span>
                     )}
                   </td>
-                  <td className="p-3 text-muted-foreground">
-                    {teacher.additional_duty_name
-                      ? `${teacher.additional_duty_name} (${teacher.additional_duty_hours}h)`
-                      : "–"}
-                  </td>
+                  <td className="p-3 text-muted-foreground">{describeReduction(teacher)}</td>
                   <td className="p-3 text-muted-foreground">
                     {teacher.has_free_day
                       ? teacher.free_days

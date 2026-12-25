@@ -162,6 +162,12 @@ class ConfigurationGenerator {
         observation_hours: this.between(0, 2),
         guided_hours: this.between(0, 2),
         independent_class_ids: this.pick(classIds, this.between(1, 2)),
+        observation_teacher_ids: this.chance(0.5)
+          ? this.pick(
+              teachers.map((t) => t.id),
+              this.between(1, 2),
+            )
+          : [],
       })),
     };
   }

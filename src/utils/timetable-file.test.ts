@@ -65,6 +65,7 @@ const config: Configuration = {
           observation_hours: 0,
           guided_hours: 0,
           independent_class_ids: [1],
+          observation_teacher_ids: [2, 3],
         },
       ],
     }),
@@ -124,10 +125,10 @@ describe("createTimetableFile", () => {
     expect(file.teachers.map((t) => t.abbreviation)).toEqual(["Ab", "Cd"]);
   });
 
-  it("does not reveal the kind of additional duties", () => {
+  it("does not reveal why the hours of a teacher are reduced", () => {
     expect(createTimetableFile(timetable, config)).not.toContain("Vertraulich");
     expect(readFile().teachers[1]).toMatchObject({
-      additional_duty_name: "Zusatzaufgabe",
+      additional_duty_name: null,
       additional_duty_hours: 2,
     });
   });
@@ -197,7 +198,12 @@ describe("importTimetable", () => {
       104,
       {
         training_subjects: [
-          { subject_id: 102, mentor_teacher_id: 105, independent_class_ids: [101] },
+          {
+            subject_id: 102,
+            mentor_teacher_id: 105,
+            independent_class_ids: [101],
+            observation_teacher_ids: [105],
+          },
         ],
       },
     ]);
@@ -209,6 +215,15 @@ describe("importTimetable", () => {
       { class_id: 101, subject_id: 102, teacher_id: 104, second_teacher_id: 105, day: 1, slot: 2 },
       { class_id: 101, subject_id: 103, teacher_id: 105, second_teacher_id: undefined },
     ]);
+  });
+
+  it("reads files that do not contain the teachers to observe", async () => {
+    const text = createTimetableFile(timetable, config);
+    const file = parseTimetableFile(text.replace(/observation_teacher_ids/g, "unknown"));
+    await importTimetable(file, emptyDevice, "Plan");
+    expect(vi.mocked(db.updateTeacher).mock.lastCall![1]).toMatchObject({
+      training_subjects: [{ observation_teacher_ids: [] }],
+    });
   });
 
   it("uses existing data without changing it", async () => {

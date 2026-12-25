@@ -14,7 +14,7 @@ Nach diesen Regeln erstellt die App den Stundenplan. Fächer, Klassen und Lehrkr
 ### Fächer
 
 - Ein Fach liegt höchstens zweimal direkt hintereinander.
-- Unterrichtet eine Lehrkraft dasselbe Fach zweimal am Tag in einer Klasse, liegen die Stunden möglichst als Doppelstunde direkt hintereinander.
+- Hat eine Klasse dasselbe Fach zweimal am Tag, liegen die Stunden möglichst als Doppelstunde direkt hintereinander. Das gilt auch, wenn zwei Lehrkräfte sie unterrichten, zum Beispiel eine LiV und die Klassenleitung.
 - Je Fach lässt sich zusätzlich festlegen:
   - erlaubte Wochentage und Stunden
   - keine Doppelstunden
@@ -29,19 +29,20 @@ Nach diesen Regeln erstellt die App den Stundenplan. Fächer, Klassen und Lehrkr
 
 ### Lehrkräfte
 
-- Wochenstunden (abzüglich Zusatzaufgaben), freie Tage, gesperrte Stunden und nicht erlaubte Fächer werden immer eingehalten.
+- Wochenstunden (abzüglich Ermäßigungsstunden), freie Tage, gesperrte Stunden und nicht erlaubte Fächer werden immer eingehalten.
 - Für jedes Fach einer Klasse wird in dieser Reihenfolge gesucht:
   1. Lehrkräfte, die für das Fach in dieser Klasse vorgesehen sind
   2. Lehrkräfte, die das Fach allgemein unterrichten
   3. als Notlösung alle, denen das Fach nicht verboten ist
 - Freistunden der Lehrkräfte werden möglichst vermieden, auch bei der Verteilung der Doppelbesetzungen, und Hauptfächer möglichst gleichmäßig verteilt.
+- Lehrkräfte mit mindestens 21 Wochenstunden (abzüglich Ermäßigungsstunden) haben an jedem Arbeitstag möglichst mindestens 4 Stunden. Doppelbesetzungen zählen mit. Sind an einem Tag weniger als 4 Stunden für die Lehrkraft offen, gelten entsprechend weniger.
 - Mehr als zwei Stunden desselben Fachs an einem Tag werden für die Klassen möglichst vermieden.
 
 ### Doppelbesetzung
 
 - Hat eine Lehrkraft nach der Planung noch Stunden übrig, wird sie als zweite Lehrkraft eingesetzt, sofern sie verfügbar ist und das Fach unterrichten darf.
 - Zuerst kommen alle Fächer ohne Einschränkung an die Reihe.
-- Bevorzugt werden Stunden, die eine Freistunde der Lehrkraft füllen oder direkt an ihren Unterricht anschließen.
+- Bevorzugt werden Stunden, die eine Freistunde der Lehrkraft füllen oder direkt an ihren Unterricht anschließen, sowie Tage, an denen eine Lehrkraft mit mindestens 21 Wochenstunden noch keine 4 Stunden hat.
 - Fächer mit „Doppelbesetzung nur nachrangig" werden erst doppelt besetzt, wenn die übrigen Stunden der Lehrkraft in keinem anderen Fach mehr unterzubringen sind.
 
 ### Lehrkräfte im Vorbereitungsdienst (LiV)
@@ -49,6 +50,7 @@ Nach diesen Regeln erstellt die App den Stundenplan. Fächer, Klassen und Lehrkr
 - LiV unterrichten eigenverantwortlich nur ihre Ausbildungsfächer in den festgelegten Klassen.
 - Je Ausbildungsfach begleitet die Ausbildungslehrkraft eine dieser Stunden.
 - Dazu kommen Hospitationen und Unterricht unter Anleitung im eingestellten Umfang.
+- Je Ausbildungsfach lässt sich festlegen, bei welchen Lehrkräften die LiV hospitiert. Ohne Auswahl kommt jede Lehrkraft infrage, die das Fach unterrichtet.
 - Diese Stunden werden vor den übrigen Doppelbesetzungen vergeben.
 
 ## So entsteht der Plan

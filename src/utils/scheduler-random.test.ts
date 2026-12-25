@@ -79,6 +79,16 @@ const findCollidingLessons = ({ entries, subjects }: Plan) =>
     return !others.every((b) => parallel_partner_subject_ids.includes(b.subject_id));
   });
 
+/** Lessons a trainee observes although other teachers were chosen for that. */
+const findWrongObservations = ({ entries, teachers }: Plan) =>
+  entries.filter((e) => {
+    if (e.second_teacher_kind !== "observation") return false;
+    const trainee = teachers.find((t) => t.id === e.second_teacher_id)!;
+    const config = trainee.training_subjects.find((c) => c.subject_id === e.subject_id)!;
+    const chosen = config.observation_teacher_ids;
+    return chosen.length > 0 && !chosen.includes(e.teacher_id);
+  });
+
 /** Hours that are neither in the plan nor in the warnings, or too many. */
 const findUnreportedHours = ({ entries, warnings, classes, subjects }: Plan) => {
   const countMissing = (cls: SchoolClass, subject: Subject) => {
@@ -132,6 +142,7 @@ describe.each([
     expect(findOverloadedTeachers(plan)).toEqual([]);
     expect(findCollidingLessons(plan)).toEqual([]);
     expect(findLongDays(plan)).toEqual([]);
+    expect(findWrongObservations(plan)).toEqual([]);
     expect(findUnreportedHours(plan)).toEqual([]);
     expect(plan.warnings.filter((w) => w.includes("Freistunde"))).toHaveLength(
       countDaysWithFreePeriods(plan),

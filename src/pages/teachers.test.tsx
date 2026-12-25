@@ -70,9 +70,9 @@ describe("TeachersPage", () => {
 
     await clickCheckbox("Kann Klassenleitung sein");
     await choose(section("Eigene Klasse (optional)").getByRole("combobox"), "1a");
-    await clickCheckbox("Hat Zusatzaufgabe");
+    await clickCheckbox("Hat Ermäßigungsstunden");
     await fill(screen.getByPlaceholderText("z.B. Schulleitung, Beratung"), "Beratung");
-    await fill(section("Stundenreduktion/Woche").getByRole("spinbutton"), "2");
+    await fill(section("Ermäßigungsstunden/Woche").getByRole("spinbutton"), "2");
     await clickCheckbox("Hat freien Tag");
     for (const day of ["Freitag", "Dienstag", "Montag", "Montag"]) await clickCheckbox(day);
     await clickCheckbox("Hat freie Stunden");
@@ -128,7 +128,7 @@ describe("TeachersPage", () => {
     await clickButton("Ab bearbeiten");
     await userEvent.click(section("Erlaubte Fächer").getByRole("checkbox", { name: "1a" }));
     await clickCheckbox("Kann Klassenleitung sein");
-    await clickCheckbox("Hat Zusatzaufgabe");
+    await clickCheckbox("Hat Ermäßigungsstunden");
     await clickCheckbox("Hat freien Tag");
     await clickCheckbox("Hat freie Stunden");
     await clickButton("Speichern");
@@ -136,6 +136,53 @@ describe("TeachersPage", () => {
     expect(await findTeacher("Ab")).toMatchObject(
       teacherData({ allowed_subjects: [{ subject_id: german, class_ids: [] }] }),
     );
+  });
+
+  it("keeps a reduction of the hours without a reason", async () => {
+    await db.createTeacher(teacherData({ additional_duty_hours: 3 }));
+    renderPage(<TeachersPage />);
+    expect(await screen.findByText("3h")).toBeVisible();
+    await clickButton("Ab bearbeiten");
+    await clickButton("Speichern");
+    expect(await screen.findByText("Lehrkraft aktualisiert")).toBeVisible();
+    expect(await findTeacher("Ab")).toMatchObject({
+      additional_duty_name: null,
+      additional_duty_hours: 3,
+    });
+  });
+
+  it("offers teachers for the observation who may teach the subject", async () => {
+    const { german } = await createConfig();
+    const mentorId = await db.createTeacher(teacherData());
+    await db.createTeacher(teacherData({ abbreviation: "Cd", forbidden_subject_ids: [german] }));
+    const config = trainingData({
+      mentor_teacher_id: mentorId,
+      independent_class_ids: [1],
+      observation_hours: 1,
+    });
+    await db.createTeacher(
+      teacherData({
+        abbreviation: "Be",
+        is_trainee: true,
+        training_subjects: [
+          { ...config, subject_id: german },
+          { ...config, subject_id: german + 1, observation_hours: 0 },
+        ],
+      }),
+    );
+    renderPage(<TeachersPage />);
+    await clickButton("Be bearbeiten");
+    // Without hours for the observation there is nothing to choose
+    const observed = within(screen.getByRole("group", { name: "Hospitation bei" }));
+    expect(observed.getAllByRole("checkbox")).toHaveLength(1);
+    const mentor = observed.getByRole("checkbox", { name: "Ab – Kim Abel" });
+    for (let i = 0; i < 3; i++) await userEvent.click(mentor);
+    await clickButton("Speichern");
+    expect(await screen.findByText("Lehrkraft aktualisiert")).toBeVisible();
+    expect((await findTeacher("Be"))?.training_subjects).toMatchObject([
+      { observation_teacher_ids: [mentorId] },
+      { observation_teacher_ids: [] },
+    ]);
   });
 
   it("creates a trainee only with complete training subjects", async () => {
@@ -265,7 +312,7 @@ describe("TeachersPage", () => {
     expect(firstColumn()).toEqual([berg, abel]);
     await sortBy("Std/Wo");
     expect(firstColumn()).toEqual([abel, berg]);
-    for (const label of ["Klasse", "Zusatzaufgabe", "Freier Tag"]) {
+    for (const label of ["Klasse", "Ermäßigungsstunden", "Freier Tag"]) {
       await sortBy(label);
       expect(firstColumn()).toEqual([berg, abel]);
       await sortBy(label);

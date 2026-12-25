@@ -48,5 +48,6 @@ export const trainingData = (data: Partial<TrainingSubjectConfig>): TrainingSubj
   observation_hours: 0,
   guided_hours: 0,
   independent_class_ids: [],
+  observation_teacher_ids: [],
   ...data,
 });

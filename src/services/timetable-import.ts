@@ -57,6 +57,7 @@ export async function importTimetable(
   // The same applies to trainees and their mentors
   const teacherIds = new Map<number, number>();
   const newTrainees: Teacher[] = [];
+  const mapTeachers = createMapping(teacherIds);
   const translate = (teacher: Teacher): Teacher => ({
     ...teacher,
     own_class_id: classIds.get(teacher.own_class_id ?? Number.NaN) ?? null,
@@ -74,6 +75,8 @@ export async function importTimetable(
         mentor_teacher_id: teacherIds.get(training.mentor_teacher_id ?? Number.NaN) ?? null,
         substitute_teacher_id: teacherIds.get(training.substitute_teacher_id ?? Number.NaN) ?? null,
         independent_class_ids: mapClasses(training.independent_class_ids),
+        // Files of earlier versions do not contain the list
+        observation_teacher_ids: mapTeachers(training.observation_teacher_ids ?? []),
       })),
     ),
   });

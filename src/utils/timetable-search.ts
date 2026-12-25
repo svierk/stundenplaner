@@ -1,5 +1,12 @@
+import { WEEKDAYS } from "@/types";
 import type { DoubleStaffKind, Subject, Weekday } from "@/types";
-import { arePartners, effectiveHours, isTeacherPresent, shuffle } from "./scheduler-rules";
+import {
+  arePartners,
+  effectiveHours,
+  getDesiredLessons,
+  isTeacherPresent,
+  shuffle,
+} from "./scheduler-rules";
 import { wouldViolateDoublePeriodRule } from "./scheduler-state";
 import {
   buildPackages,
@@ -44,7 +51,8 @@ const COMPANION_MISSING = 2 * HARD;
 
 // Preferences
 const TEACHER_GAP = 200; // per free period
-const SPLIT_LESSONS = 400; // same subject and teacher twice a day, but not in a row
+const SHORT_DAY = 200; // per lesson a teacher with many hours has too few on a day
+const SPLIT_LESSONS = 400; // same subject twice a day, but not in a row
 const MANY_LATE_STARTS = 400; // per day a class starts late beyond MAX_LATE_STARTS
 const SINGLE_LESSON = 100; // per single lesson where double periods are preferred
 const CROWDED_DAY = 300; // per hour beyond two of the same subject on one day
@@ -58,8 +66,9 @@ const END_TEMPERATURE = 40;
 const MOVES_PER_PACKAGE = 8000;
 
 function wrongHostCost(companion: Companion): number {
-  if (!companion.host || companion.hostTeacher < 0) return 0;
-  return teacherOf(companion.host) === companion.hostTeacher ? 0 : COMPANION_MISSING;
+  const { host, hostTeachers } = companion;
+  if (!host || hostTeachers.length === 0) return 0;
+  return hostTeachers.includes(teacherOf(host)) ? 0 : COMPANION_MISSING;
 }
 
 function companionCost(companion: Companion): number {
@@ -96,6 +105,14 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
   const occupied = new Int16Array(teachers.length * positions);
   const dayMask = new Int32Array(teachers.length * 5); // slots with a lesson, one bit each
   const gapsOfMask = Array.from({ length: 1 << slotsPerDay }, (_, mask) => countGaps(mask));
+  const lessonsOfMask = gapsOfMask.map((_, mask) => countLessons(mask));
+  const desiredLessons = teachers.flatMap((t) =>
+    WEEKDAYS.map((day) => getDesiredLessons(t, day.value, slotsPerDay)),
+  );
+  // By teacher: lessons missing on days with less than desired
+  const missingLessons = teachers.map((_, t) =>
+    desiredLessons.slice(t * 5, t * 5 + 5).reduce((sum, lessons) => sum + lessons, 0),
+  );
   const load = new Int32Array(teachers.length);
   const workload = new Float64Array(teachers.length);
   const cells: (Package | null)[] = new Array(classes.length * positions).fill(null);
@@ -303,6 +320,11 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
     const day = teacher * 5 + dayOf(position);
     const mask = dayMask[day] ^ (1 << (position % slotsPerDay));
     cost += (gapsOfMask[mask] - gapsOfMask[dayMask[day]]) * TEACHER_GAP;
+    if (desiredLessons[day] > 0) {
+      cost -= shortDayCost(teacher);
+      missingLessons[teacher] += countMissing(day, mask) - countMissing(day, dayMask[day]);
+      cost += shortDayCost(teacher);
+    }
     dayMask[day] = mask;
   }
 
@@ -361,7 +383,18 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
   // ── Costs ───────────────────────────────────────────────────────────────────
   function loadCost(teacher: number): number {
     const even = Math.round((WORKLOAD * workload[teacher] ** 2) / Math.max(1, capacity[teacher]));
-    return Math.max(0, load[teacher] - capacity[teacher]) * TEACHER_OVERLOAD + even;
+    const overload = Math.max(0, load[teacher] - capacity[teacher]) * TEACHER_OVERLOAD;
+    return overload + even + shortDayCost(teacher);
+  }
+
+  function countMissing(day: number, mask: number): number {
+    return Math.max(0, desiredLessons[day] - lessonsOfMask[mask]);
+  }
+
+  /** Hours that are left become second teachers later, they can still fill the short days. */
+  function shortDayCost(teacher: number): number {
+    const left = Math.max(0, capacity[teacher] - load[teacher]);
+    return Math.max(0, missingLessons[teacher] - left) * SHORT_DAY;
   }
 
   function parallelCost(subject: number, position: number): number {
@@ -461,32 +494,20 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
       ) {
         sum += SINGLE_LESSON;
       }
-      if (cell > first) sum += costOfRepetition(part.sources[i], subject, c, first, cell);
+      if (cell > first) sum += costOfRepetition(subject, c, first, cell);
     }
     return sum;
   }
 
   /** Compares a lesson with earlier ones of the same subject on that day. */
-  function costOfRepetition(
-    source: Role | number,
-    subject: number,
-    c: number,
-    first: number,
-    cell: number,
-  ): number {
+  function costOfRepetition(subject: number, c: number, first: number, cell: number): number {
     let before = 0;
-    let previous = -1; // latest lesson by the same teacher
-    for (let o = first; o < cell; o++) {
-      if (!hasSubject(o, c, subject)) continue;
-      before++;
-      if (sourceOf(o, c, subject) === source) previous = o;
-    }
+    for (let o = first; o < cell; o++) if (hasSubject(o, c, subject)) before++;
     if (before === 0) return 0;
     const { no_repeat_per_day, no_double_periods } = subjects[subject];
     let sum = no_repeat_per_day ? CLASS_RULE : 0;
-    if (previous >= 0 && previous < cell - 1) sum += SPLIT_LESSONS;
     if (before >= 2) sum += CROWDED_DAY;
-    if (!hasSubject(cell - 1, c, subject)) return sum;
+    if (!hasSubject(cell - 1, c, subject)) return sum + SPLIT_LESSONS;
     if (no_double_periods) sum += CLASS_RULE;
     if (cell - 2 >= first && hasSubject(cell - 2, c, subject)) sum += CLASS_RULE;
     return sum;
@@ -497,14 +518,6 @@ export function searchTimetable(input: SearchInput): PlannedHour[] {
       !!cells[cell]?.parts[c].subjects.includes(subject) ||
       !!overlays[cell]?.parts[c].subjects.includes(subject)
     );
-  }
-
-  function sourceOf(cell: number, c: number, subject: number): Role | number | undefined {
-    const own = cells[cell]?.parts[c];
-    const index = own ? own.subjects.indexOf(subject) : -1;
-    if (own && index >= 0) return own.sources[index];
-    const overlay = overlays[cell]?.parts[c];
-    return overlay?.sources[overlay.subjects.indexOf(subject)];
   }
 
   function mayShareSlot(a: ClassPart, b: ClassPart): boolean {
@@ -617,9 +630,9 @@ function pick<T>(list: T[]): T {
   return list[Math.floor(Math.random() * list.length)];
 }
 
+const countLessons = (mask: number) => mask.toString(2).split("1").length - 1;
+
 function countGaps(mask: number): number {
   if (mask === 0) return 0;
-  const bits = mask.toString(2);
-  const used = bits.split("1").length - 1;
-  return bits.lastIndexOf("1") + 1 - used;
+  return mask.toString(2).lastIndexOf("1") + 1 - countLessons(mask);
 }

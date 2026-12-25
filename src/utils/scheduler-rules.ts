@@ -69,6 +69,22 @@ export function isTeacherPresent(teacher: Teacher, day: Weekday, slot: number): 
   return isTeacherAvailableOnDay(teacher, day) && isTeacherAvailableAtSlot(teacher, slot);
 }
 
+const FULL_WORKLOAD = 21; // lessons per week
+const MIN_LESSONS_PER_DAY = 4;
+
+/**
+ * The number of lessons a teacher should have on a day at least. Only teachers with many lessons
+ * per week have such a minimum, it spreads their lessons evenly over the days they work.
+ */
+export function getDesiredLessons(teacher: Teacher, day: Weekday, slotsPerDay: number): number {
+  if (effectiveHours(teacher) < FULL_WORKLOAD) return 0;
+  const slots = Array.from({ length: slotsPerDay }, (_, i) => i + 1);
+  return Math.min(
+    MIN_LESSONS_PER_DAY,
+    slots.filter((slot) => isTeacherPresent(teacher, day, slot)).length,
+  );
+}
+
 /**
  * One teacher teaches the subject to a group of classes at the same time. Other classes
  * that have the subject as well get their own lessons.

@@ -8,6 +8,8 @@ import type { TimetableEntry, Weekday } from "@/types";
 
 interface TimetableGridProps {
   title: string;
+  /** Further information about the class or teacher. */
+  note?: string;
   onExport: (format: ExportFormat) => void;
   entries: TimetableEntry[];
   maxSlot: number;
@@ -28,6 +30,7 @@ const DRAG_STYLES: Record<DragState, string> = {
 /** The timetable of a class or teacher. Lessons can be dragged if `onCellDragStart` is set. */
 export function TimetableGrid({
   title,
+  note,
   onExport,
   entries,
   maxSlot,
@@ -123,6 +126,7 @@ export function TimetableGrid({
           <span className="whitespace-nowrap text-sm text-muted-foreground">
             {weeklyHours} {weeklyHours === 1 ? "Wochenstunde" : "Wochenstunden"}
           </span>
+          {note && <span className="text-sm text-muted-foreground">{note}</span>}
         </div>
         <div className="flex">
           <ExportButtons

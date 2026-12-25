@@ -15,9 +15,9 @@ Eine Desktop-Anwendung zur automatischen Erstellung von Wochenstundenplänen fü
 ## Funktionen
 
 - **Fachverwaltung** – Fächer mit Kategorie (Hauptfach, Nebenfach, AG), klassenstufenspezifischen Wochenstunden, erlaubten Wochentagen und Stundenbeschränkungen konfigurieren; Einschränkungen wie Keine Doppelstunden, nachrangige Doppelbesetzung und Kein Parallelunterricht festlegen
-- **Lehrkräfteverwaltung** – Lehrkraftprofile mit erlaubten Fächern (inkl. optionaler Klasseneinschränkung), nicht erlaubten Fächern, Wochenstunden, Zusatzaufgaben, freien Tagen, freien Stunden und Klassenleitungszuweisungen pflegen
+- **Lehrkräfteverwaltung** – Lehrkraftprofile mit erlaubten Fächern (inkl. optionaler Klasseneinschränkung), nicht erlaubten Fächern, Wochenstunden, Ermäßigungsstunden, freien Tagen, freien Stunden und Klassenleitungszuweisungen (auch mehrere pro Klasse) pflegen
 - **Klassenverwaltung** – Klassen mit Klassenstufe und Freistunden-Option anlegen; Min./Max.-Stunden pro Tag klassenstufenübergreifend konfigurieren
-- **Suche** – Fächer, Lehrkräfte und Klassen in den Übersichten nach Name und weiteren angezeigten Angaben filtern, z. B. Kürzel, Klassenstufe oder Zusatzaufgabe
+- **Suche** – Fächer, Lehrkräfte und Klassen in den Übersichten nach Name und weiteren angezeigten Angaben filtern, z. B. Kürzel, Klassenstufe oder Grund der Ermäßigung
 - **Automatische Stundenplanerstellung** – Constraint-basierter Algorithmus, der alle konfigurierten Regeln berücksichtigt:
   - Lehrkraftverfügbarkeit und Fachkompetenz (priorisierte Zuordnung: designierte Klasse → allgemein erlaubt → Fallback)
   - Freitage- und Freistunden-Einschränkungen pro Lehrkraft
@@ -135,7 +135,7 @@ Bei jedem Pull Request laufen in der CI Prettier, ESLint, die Tests von Frontend
 ## Arbeitsablauf
 
 1. **Fächer konfigurieren** – Alle Schulfächer mit Kategorie, Klassenstufenstunden und Einschränkungen anlegen
-2. **Lehrkräfte konfigurieren** – Alle Lehrkräfte mit Fachkompetenzen, Verfügbarkeiten und Zusatzaufgaben anlegen
+2. **Lehrkräfte konfigurieren** – Alle Lehrkräfte mit Fachkompetenzen, Verfügbarkeiten und Ermäßigungsstunden anlegen
 3. **Klassen konfigurieren** – Klassen anlegen und Min./Max.-Stunden pro Tag klassenstufenweise festlegen
 4. **Stundenplan erstellen** – Auf „Stundenplan generieren" auf der Stundenplanseite klicken
 5. **Prüfen & Exportieren** – Den erstellten Stundenplan prüfen und als Excel- oder PDF-Datei exportieren: über die Buttons oben rechts alle Pläne der gewählten Ansicht (Klassen oder Lehrkräfte), über die Buttons an einem Plan nur diesen

@@ -525,6 +525,7 @@ describe("trainee teachers (LiV, Lehrkraft im Vorbereitungsdienst)", () => {
         observation_hours: 0,
         guided_hours: 0,
         independent_class_ids: [1],
+        observation_teacher_ids: [],
         ...(overrides?.[0] ?? {}),
       },
       {
@@ -535,6 +536,7 @@ describe("trainee teachers (LiV, Lehrkraft im Vorbereitungsdienst)", () => {
         observation_hours: 0,
         guided_hours: 0,
         independent_class_ids: [1],
+        observation_teacher_ids: [],
         ...(overrides?.[1] ?? {}),
       },
     ]);
@@ -693,6 +695,7 @@ describe("trainee teachers (LiV, Lehrkraft im Vorbereitungsdienst)", () => {
         observation_hours: 0,
         guided_hours: 0,
         independent_class_ids: [1, 2],
+        observation_teacher_ids: [],
       },
       {
         subject_id: 1,
@@ -702,6 +705,7 @@ describe("trainee teachers (LiV, Lehrkraft im Vorbereitungsdienst)", () => {
         observation_hours: 0,
         guided_hours: 0,
         independent_class_ids: [1],
+        observation_teacher_ids: [],
       },
     ]);
 
@@ -750,6 +754,7 @@ describe("trainee teachers (LiV, Lehrkraft im Vorbereitungsdienst)", () => {
         observation_hours: 0,
         guided_hours: 0,
         independent_class_ids: [1],
+        observation_teacher_ids: [],
       },
       {
         subject_id: 1,
@@ -759,6 +764,7 @@ describe("trainee teachers (LiV, Lehrkraft im Vorbereitungsdienst)", () => {
         observation_hours: 0,
         guided_hours: 0,
         independent_class_ids: [1],
+        observation_teacher_ids: [],
       },
     ]);
     // Give the trainee's Deutsch hour to class 1 too: Deutsch 4h = 1h trainee + 3h regular
@@ -1147,6 +1153,7 @@ describe("local search", () => {
           observation_hours: 1,
           guided_hours: 1,
           independent_class_ids: [3],
+          observation_teacher_ids: [],
         },
       ],
       6,

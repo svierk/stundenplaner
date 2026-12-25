@@ -4,13 +4,19 @@ import { PENALTY } from "./scheduler-report";
 import {
   canTeachSubject,
   effectiveHours,
+  getDesiredLessons,
   isTeacherPresent,
   shuffle,
   slotKey,
   sortByRanks,
   teacherSubjectPriority,
 } from "./scheduler-rules";
-import type { DraftEntry, SchedulerState, TeacherState } from "./scheduler-state";
+import {
+  slotsOfDay,
+  type DraftEntry,
+  type SchedulerState,
+  type TeacherState,
+} from "./scheduler-state";
 
 /** Second teacher the local search has planned for a lesson. */
 export interface PlannedCompanion {
@@ -33,7 +39,8 @@ function setSecondTeacher(entry: DraftEntry, teacher: Teacher, kind: DoubleStaff
  *      should not be double-staffed.
  *   2. The trainee joins lessons of the mentor ("guided"). Comes before the observation,
  *      because there are fewer suitable lessons.
- *   3. The trainee observes lessons of any regular teacher ("observation").
+ *   3. The trainee observes lessons of the chosen teachers, or of any regular teacher if none
+ *      is chosen ("observation").
  * Has to run before `DoubleStaffing`, which skips lessons that already have a second teacher.
  */
 export class TraineeSupport {
@@ -74,11 +81,14 @@ export class TraineeSupport {
         `${label}: nur ${guided} von ${config.guided_hours} Stunde(n) Unterricht unter Anleitung eingeplant.`,
       );
     }
-    const regularIds = this.state.teachers.map((t) => t.id);
+    const chosen = this.state.teachers.filter((t) => config.observation_teacher_ids.includes(t.id));
+    const hosts = (chosen.length > 0 ? chosen : this.state.teachers).map((t) => t.id);
     const hours = config.observation_hours;
-    const observed = this.joinLessons(trainee, subject, "observation", hours, regularIds);
+    const observed = this.joinLessons(trainee, subject, "observation", hours, hosts);
     if (observed < hours) {
-      this.warn(`${label}: nur ${observed} von ${hours} Hospitationsstunde(n) eingeplant.`);
+      const names = chosen.map((t) => t.abbreviation).join(", ");
+      const limit = names && ` bei den gewählten Lehrkräften (${names})`;
+      this.warn(`${label}: nur ${observed} von ${hours} Hospitationsstunde(n)${limit} eingeplant.`);
     }
   }
 
@@ -152,6 +162,8 @@ export class TraineeSupport {
 
 /** What makes the hour of a second teacher less suitable. */
 const COST = { lastResort: 1000, freePeriod: 50, newDay: 10, priority: 5 };
+/** An hour that is still missing on a short day is worth this much. */
+const SHORT_DAY_BONUS = 40;
 const MAX_ROUNDS = 20;
 
 /** A lesson and a teacher who could join it. */
@@ -172,16 +184,19 @@ interface Change {
 
 /**
  * Turns the remaining hours of the teachers into second teachers. The hours go where they
- * fill a free period of the teacher, or at least create none. Subjects marked with
- * `no_double_staffing` only get one if no other lesson can use the hour.
+ * fill a free period of the teacher, or at least create none, and to days on which a teacher
+ * with many hours has too few. Subjects marked with `no_double_staffing` only get one if no
+ * other lesson can use the hour.
  */
 export class DoubleStaffing {
   private readonly state: SchedulerState;
   private readonly chosen = new Map<DraftEntry[], Option>();
   private readonly options: Map<TeacherState, Option[]>;
+  private readonly slotsPerDay: number;
 
   constructor(state: SchedulerState) {
     this.state = state;
+    this.slotsPerDay = Math.max(1, ...state.classes.map((c) => state.getMaxHours(c)));
     this.options = this.collectOptions();
   }
 
@@ -243,7 +258,14 @@ export class DoubleStaffing {
     const { day, slot } = lesson[0];
     const isNewDay = getGapScore(state, day, slot) === 1;
     const freePeriods = getAddedFreePeriods(state, day, slot);
-    return cost + freePeriods * COST.freePeriod + (isNewDay ? COST.newDay : 0);
+    const lessons = slotsOfDay(state.busySlots, day).length;
+    const isShortDay = lessons < getDesiredLessons(state.teacher, day, this.slotsPerDay);
+    return (
+      cost +
+      freePeriods * COST.freePeriod +
+      (isNewDay ? COST.newDay : 0) -
+      (isShortDay ? SHORT_DAY_BONUS : 0)
+    );
   }
 
   private findCheapest(state: TeacherState): Change | null {

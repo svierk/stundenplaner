@@ -1,7 +1,8 @@
 import { hasSecondTeacher } from "@/components/timetable/lesson-parts";
 import { MAX_SLOTS_PER_DAY, WEEKDAYS } from "@/types";
 import type { SchoolClass, Subject, Teacher, Timetable, TimetableEntry } from "@/types";
-import { getOverviewPlans, type LessonBlock } from "./overview-plans";
+import { getClassTeachers } from "./class-teachers";
+import { getOverviewPlans, type LessonBlock, type OverviewLayout } from "./overview-plans";
 import { getSubtitle, PLAN_COLOR as COLOR } from "./timetable-plan";
 import {
   columnName,
@@ -79,8 +80,8 @@ const range = (fromCol: number, fromRow: number, toCol: number, toRow: number) =
 const absoluteRange = (col: number, fromRow: number, toRow: number) =>
   `$${columnName(col)}$${fromRow}:$${columnName(col)}$${toRow}`;
 
-const getClassTeacher = (teachers: Teacher[], cls: SchoolClass) =>
-  teachers.find((t) => t.is_class_teacher && t.own_class_id === cls.id)?.abbreviation ?? "";
+const getClassTeacherNames = (teachers: Teacher[], cls: SchoolClass) =>
+  getClassTeachers(teachers, cls).map((t) => t.abbreviation);
 
 /**
  * Title, subtitle and the fields for highlighting in the first two rows. `fields` contains the
@@ -148,6 +149,19 @@ const getHighlights = (fields: { col: number }[], ranges: string[]): Highlight[]
     });
   });
 
+/** The same for cells that can contain several names, separated by commas. */
+const getListHighlights = (fields: { col: number }[], area: string): Highlight[] =>
+  fields.map(({ col }, i) => {
+    const [first] = area.split(":");
+    const field = `$${columnName(col)}$2`;
+    return {
+      ...HIGHLIGHTS[i],
+      bold: true,
+      range: area,
+      formula: `AND(${field}<>"",ISNUMBER(SEARCH(", "&${field}&",",", "&${first}&",")))`,
+    };
+  });
+
 // ─── Distribution of subjects ────────────────────────────────────────────────
 
 interface Assignment {
@@ -184,6 +198,18 @@ function getAssignments(entries: TimetableEntry[]) {
   const get = (map: Map<string, Assignment[]>) => (cls: SchoolClass, subject: Subject) =>
     map.get(`${cls.id}-${subject.id}`) ?? [];
   return { getMain: get(main), getDouble: get(double) };
+}
+
+/** The class teachers of one class. A single one is centered over all lines, several are listed. */
+function getClassTeacherCells(names: string[], row: number, lines: number): Cell[] {
+  if (names.length <= 1)
+    return [{ row, col: 2, rowSpan: lines, value: names[0] ?? "", style: bodyStyle }];
+  return Array.from({ length: lines }, (_, line) => ({
+    row: row + line,
+    col: 2,
+    value: names[line],
+    style: { ...bodyStyle, sides: getInnerSides(line, lines) },
+  }));
 }
 
 type StaffLine = [teacher: string, hours: number | string];
@@ -346,6 +372,7 @@ function getDistributionSheet({ timetable, classes, subjects, teachers }: Overvi
 
   const firstClassRow = rowHeights.length + 1;
   const totals: StaffTotals = new Map();
+  const classRows: OverviewLayout["distribution"]["classRows"] = [];
   for (const cls of classes) {
     const row = rowHeights.length + 1;
     const content = columns.map(({ subject, col }) => ({
@@ -354,17 +381,17 @@ function getDistributionSheet({ timetable, classes, subjects, teachers }: Overvi
       main: getLines(getMain(cls, subject)),
       double: getLines(getDouble(cls, subject)),
     }));
-    const lines = Math.max(3, ...content.flatMap((c) => [c.main.length, c.double.length]));
+    const classTeachers = getClassTeacherNames(teachers, cls);
+    const lines = Math.max(
+      3,
+      classTeachers.length,
+      ...content.flatMap((c) => [c.main.length, c.double.length]),
+    );
+    classRows.push({ row, lines });
     rowHeights.push(...new Array<number>(lines).fill(LINE_HEIGHT));
     cells.push(
       { row, col: 1, rowSpan: lines, value: cls.name, style: headerStyle },
-      {
-        row,
-        col: 2,
-        rowSpan: lines,
-        value: getClassTeacher(teachers, cls),
-        style: bodyStyle,
-      },
+      ...getClassTeacherCells(classTeachers, row, lines),
     );
     for (const field of content) {
       addToTotals(totals, "main", field.main);
@@ -394,7 +421,7 @@ function getDistributionSheet({ timetable, classes, subjects, teachers }: Overvi
   ["Kürzel", "Name"].forEach((value, i) =>
     cells.push({ row: tableRow, col: i + 1, value, style: headerStyle }),
   );
-  ["Stunden/Woche", "Unterricht", "Doppelbesetzung", "Zusatzaufgaben", "Differenz"].forEach(
+  ["Stunden/Woche", "Unterricht", "Doppelbesetzung", "Ermäßigungsstunden", "Differenz"].forEach(
     (value, i) =>
       cells.push({
         row: tableRow,
@@ -469,8 +496,7 @@ function getDistributionSheet({ timetable, classes, subjects, teachers }: Overvi
     ],
   };
   const ranges = {
-    classNames: absoluteRange(1, firstClassRow, lastClassRow),
-    classTeachers: absoluteRange(2, firstClassRow, lastClassRow),
+    classRows,
     abbreviations: absoluteRange(1, tableRow + 1, lastRow),
     teacherNames: absoluteRange(2, tableRow + 1, lastRow),
   };
@@ -538,7 +564,7 @@ function getTimetableSheet({ timetable, classes, teachers }: OverviewData) {
       {
         row: CLASS_NAME_ROW,
         col: col + 2,
-        value: getClassTeacher(teachers, cls),
+        value: getClassTeacherNames(teachers, cls).join(", "),
         style: bodyStyle,
       },
       { row: 4, col, value: "Fach", style: { ...small, sides: { right: hair } } },
@@ -645,7 +671,10 @@ function getTimetableSheet({ timetable, classes, teachers }: OverviewData) {
         source: TEACHER_LIST,
       },
     ],
-    highlights: getHighlights(fields, [range(FIRST_CLASS_COLUMN, 3, lastColumn, lastRow)]),
+    highlights: [
+      ...getHighlights(fields, [range(FIRST_CLASS_COLUMN, 3, lastColumn, lastRow)]),
+      ...getListHighlights(fields, range(FIRST_CLASS_COLUMN, 3, lastColumn, 3)),
+    ],
   };
   return { sheet, blocks };
 }
