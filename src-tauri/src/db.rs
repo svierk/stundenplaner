@@ -301,6 +301,12 @@ pub fn get_migrations() -> Vec<Migration> {
             sql: "ALTER TABLE subject_grade_configs ADD COLUMN prefer_double_periods INTEGER NOT NULL DEFAULT 0;",
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 21,
+            description: "add_observation_teachers_to_training_subjects",
+            sql: "ALTER TABLE teacher_training_subjects ADD COLUMN observation_teacher_ids TEXT NOT NULL DEFAULT '[]';",
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -499,14 +505,14 @@ pub(crate) mod tests {
                 .await
                 .unwrap();
             assert_eq!(prefers_double, 0);
-            let hours: (i64, i64, i64, String) = sqlx::query_as(
-                "SELECT independent_hours, observation_hours, guided_hours, independent_class_ids
+            let hours: (i64, i64, i64, String, String) = sqlx::query_as(
+                "SELECT independent_hours, observation_hours, guided_hours, independent_class_ids, observation_teacher_ids
                  FROM teacher_training_subjects",
             )
             .fetch_one(&mut conn)
             .await
             .unwrap();
-            assert_eq!(hours, (5, 2, 3, "[1]".to_string()));
+            assert_eq!(hours, (5, 2, 3, "[1]".to_string(), "[]".to_string()));
             let kinds: Vec<String> = sqlx::query_scalar("SELECT kind FROM timetable_double_staff ORDER BY entry_id")
                 .fetch_all(&mut conn)
                 .await

@@ -354,6 +354,7 @@ type TrainingSubjectRow = {
   observation_hours: number;
   guided_hours: number;
   independent_class_ids: string;
+  observation_teacher_ids: string;
 };
 
 export async function getTeachers(): Promise<Teacher[]> {
@@ -379,6 +380,8 @@ export async function getTeachers(): Promise<Teacher[]> {
   const trainingSubjectRows = await db.select<TrainingSubjectRow[]>(
     `SELECT * FROM teacher_training_subjects WHERE teacher_id IN (${ids.join(",")}) ORDER BY id`,
   );
+  // Leaves out teachers who were deleted or became trainees after they had been chosen
+  const regularIds = new Set(rows.filter((r) => r.is_trainee !== 1).map((r) => r.id));
 
   return rows.map((r) => ({
     id: r.id,
@@ -418,6 +421,9 @@ export async function getTeachers(): Promise<Teacher[]> {
         observation_hours: l.observation_hours,
         guided_hours: l.guided_hours,
         independent_class_ids: JSON.parse(l.independent_class_ids ?? "[]") as number[],
+        observation_teacher_ids: (JSON.parse(l.observation_teacher_ids) as number[]).filter((id) =>
+          regularIds.has(id),
+        ),
       })),
   }));
 }
@@ -509,8 +515,9 @@ async function _saveTeacherSubjects(db: Database, id: number, data: TeacherFormD
       await db.execute(
         `INSERT INTO teacher_training_subjects
          (teacher_id, subject_id, mentor_teacher_id, substitute_teacher_id,
-          independent_hours, observation_hours, guided_hours, independent_class_ids)
-         VALUES (?,?,?,?,?,?,?,?)`,
+          independent_hours, observation_hours, guided_hours, independent_class_ids,
+          observation_teacher_ids)
+         VALUES (?,?,?,?,?,?,?,?,?)`,
         [
           id,
           cfg.subject_id,
@@ -520,6 +527,7 @@ async function _saveTeacherSubjects(db: Database, id: number, data: TeacherFormD
           cfg.observation_hours,
           cfg.guided_hours,
           JSON.stringify(cfg.independent_class_ids),
+          JSON.stringify(cfg.observation_teacher_ids),
         ],
       );
     }

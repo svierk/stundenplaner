@@ -26,6 +26,7 @@ import { useClassStore } from "@/stores/class-store";
 import { useTimetableStore } from "@/stores/timetable-store";
 import { useGradeLevelStore } from "@/stores/grade-level-store";
 import { useToast } from "@/hooks/use-toast";
+import { getClassTeachers } from "@/utils/class-teachers";
 import { confirmAction } from "@/utils/confirm-action";
 import { loadData } from "@/utils/load-data";
 import { generateTimetable } from "@/utils/scheduler";
@@ -277,6 +278,11 @@ export function TimetablePage() {
       ? teachers
       : teachers.filter((t) => t.abbreviation === selectedTeacherAbbr);
 
+  const describeClassTeachers = (cls: SchoolClass) => {
+    const names = getClassTeachers(teachers, cls).map((t) => `${t.first_name} ${t.last_name}`);
+    return names.length > 0 ? `Klassenleitung: ${names.join(", ")}` : undefined;
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -473,6 +479,7 @@ export function TimetablePage() {
                     <TimetableGrid
                       key={cls.id}
                       title={`Klasse ${cls.name}`}
+                      note={describeClassTeachers(cls)}
                       onExport={(format) =>
                         handleExportClasses(activeTimetable, [cls], `Klasse ${cls.name}`, format)
                       }

@@ -193,6 +193,21 @@ describe("teachers", () => {
       training_subjects: [training],
     });
 
+    // A deleted teacher must not remain as the only one to observe
+    const observedId = await db.createTeacher(teacherData({ abbreviation: "Cd" }));
+    const observation_teacher_ids = [observedId, mentorId];
+    await db.updateTeacher(id, {
+      ...trainee,
+      training_subjects: [{ ...training, observation_teacher_ids }],
+    });
+    expect(await findTeacher(id)).toMatchObject({
+      training_subjects: [{ observation_teacher_ids }],
+    });
+    await db.deleteTeacher(observedId);
+    expect(await findTeacher(id)).toMatchObject({
+      training_subjects: [{ observation_teacher_ids: [mentorId] }],
+    });
+
     await db.updateTeacher(id, { ...trainee, is_trainee: false, training_subjects: [training] });
     expect(await findTeacher(id)).toMatchObject({ is_trainee: false, training_subjects: [] });
   });

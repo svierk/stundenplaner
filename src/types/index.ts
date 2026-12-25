@@ -86,7 +86,8 @@ export interface AllowedSubjectEntry {
 // Trainee teacher (German: LiV, Lehrkraft im Vorbereitungsdienst): one config per training
 // subject (exactly two per trainee). The weekly hours subdivide per subject into:
 //   independent_hours – taught alone in independent_class_ids (eigenverantwortlicher Unterricht, EU)
-//   observation_hours – observes any other teacher's lessons in this subject (Hospitation)
+//   observation_hours – observes other teachers' lessons in this subject (Hospitation), only
+//                       those of observation_teacher_ids unless the list is empty
 //   guided_hours      – joins the mentor's lessons in this subject (Unterricht unter Anleitung)
 // If the demand of independent_class_ids exceeds independent_hours, substitute_teacher_id
 // covers the leftover hours.
@@ -96,6 +97,7 @@ export interface TrainingSubjectConfig {
   substitute_teacher_id: number | null;
   independent_hours: number;
   observation_hours: number;
+  observation_teacher_ids: number[]; // empty = any teacher
   guided_hours: number;
   independent_class_ids: number[];
 }
@@ -114,6 +116,8 @@ export interface Teacher {
   created_at: string;
   allowed_subjects: AllowedSubjectEntry[];
   forbidden_subject_ids: number[];
+  // Hours the teacher does not have to teach (German: Ermäßigungsstunden), for example because
+  // of other duties or a disability. The name is optional.
   additional_duty_name: string | null;
   additional_duty_hours: number;
   has_free_slots: boolean;

@@ -135,6 +135,16 @@ describe("TimetablePage", () => {
     expect(screen.getByText("2 Wochenstunden")).toBeTruthy();
   });
 
+  it("shows all class teachers next to the name of the class", async () => {
+    expect(screen.queryByText(/Klassenleitung/)).toBeNull();
+    const own = { is_class_teacher: true, own_class_id: 1 };
+    const second = { ...teachers[0], id: 2, first_name: "Toni", last_name: "Berg" };
+    act(() =>
+      useTeacherStore.setState({ teachers: [teachers[0], second].map((t) => ({ ...t, ...own })) }),
+    );
+    expect(screen.getByText("Klassenleitung: Kim Abel, Toni Berg")).toBeTruthy();
+  });
+
   it("renames a timetable", async () => {
     await click("Stundenpläne verwalten");
     await click("Plan umbenennen");

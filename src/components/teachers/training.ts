@@ -11,6 +11,7 @@ export const emptyTrainingConfig = (): TrainingSubjectConfig => ({
   observation_hours: 0,
   guided_hours: 0,
   independent_class_ids: [],
+  observation_teacher_ids: [],
 });
 
 /** What is missing or wrong in the training subjects, as messages for the form. */

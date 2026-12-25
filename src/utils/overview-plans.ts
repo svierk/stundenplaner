@@ -1,6 +1,7 @@
 import { hasSecondTeacher } from "@/components/timetable/lesson-parts";
 import { WEEKDAYS } from "@/types";
 import type { SchoolClass, Teacher, Timetable, TimetableEntry, Weekday } from "@/types";
+import { getClassTeachers } from "./class-teachers";
 import { getSubtitle, PLAN_COLOR as COLOR } from "./timetable-plan";
 import { columnName, type Cell, type CellStyle, type Sheet } from "./xlsx-writer";
 
@@ -24,11 +25,11 @@ export interface OverviewLayout {
     columnsPerClass: number;
     blocks: LessonBlock[];
   };
-  /** Distribution of subjects: absolute ranges with one row per class or teacher. */
   distribution: {
     sheet: string;
-    classNames: string;
-    classTeachers: string;
+    /** By class: its first row with the name, and the number of lines for the class teachers. */
+    classRows: { row: number; lines: number }[];
+    /** Absolute ranges with one row per teacher. */
     abbreviations: string;
     teacherNames: string;
   };
@@ -70,6 +71,8 @@ const LINE_BREAK = "CHAR(10)";
 
 // Columns with the results, the steps to get there follow behind them
 const RESULT = { classText: 2, classFlag: 3, teacherText: 4, teacherFlag: 5 };
+/** Columns of the rows with the class teachers. */
+const CLASS_TEACHER = { className: 1, names: 2, isChosen: 3 };
 const FIRST_STEP_COLUMN = 7;
 const CALCULATION_HEADER_ROW = 2;
 /** Added to the line of a lesson in which the teacher is the second one. */
@@ -218,13 +221,63 @@ function getCalculationSheet(layout: OverviewLayout, teacher: string, className:
     );
   });
 
+  const classTeacherRow = getClassTeacherRow(layout);
+  cells.push(...getClassTeacherCells(layout, teacher));
   return {
     name: CALCULATION_SHEET,
     isHidden: true,
     columnWidths: [24, 24, 12, 24, 14],
-    rowHeights: new Array<number>(CALCULATION_HEADER_ROW + blocks.length).fill(15),
+    rowHeights: new Array<number>(classTeacherRow + classes.length - 1).fill(15),
     cells,
   };
+}
+
+/** Below the lessons follows one row per class with its class teachers. */
+const getClassTeacherRow = ({ main }: OverviewLayout) =>
+  CALCULATION_HEADER_ROW + main.blocks.length + 1;
+
+/** Name of the class, all its class teachers and whether the chosen teacher is one of them. */
+function getClassTeacherCells(layout: OverviewLayout, chosen: string): Cell[] {
+  const { classes, teachers, distribution } = layout;
+  const ref = (range: string) => `'${distribution.sheet}'!${range}`;
+  const choice = `'${TEACHER_SHEET}'!${CHOICE}`;
+  return classes.flatMap((cls, i): Cell[] => {
+    const row = getClassTeacherRow(layout) + i;
+    const { row: firstRow, lines } = distribution.classRows[i];
+    const own = getClassTeachers(teachers, cls);
+    const steps: Cell[] = [];
+    let text = EMPTY;
+    for (let line = 0; line < lines; line++) {
+      const cell = ref(`$B$${firstRow + line}`);
+      const name = `INDEX(${ref(distribution.teacherNames)},MATCH(${cell},${ref(distribution.abbreviations)},0))`;
+      const col = FIRST_STEP_COLUMN + line;
+      const value = own
+        .slice(0, line + 1)
+        .map(describeTeacher)
+        .join(", ");
+      steps.push({
+        row,
+        col,
+        formula:
+          `IF(${cell}="",${text.formula},${text.formula}&IF(${text.formula}="","",", ")&` +
+          `IFERROR(${name}&" ("&${cell}&")",${cell}))`,
+        value,
+      });
+      text = { formula: `$${columnName(col)}${row}`, value };
+    }
+    const names = ref(`$B$${firstRow}:$B$${firstRow + lines - 1}`);
+    return [
+      { row, col: CLASS_TEACHER.className, formula: ref(`$A$${firstRow}`), value: cls.name },
+      { row, col: CLASS_TEACHER.names, ...text },
+      {
+        row,
+        col: CLASS_TEACHER.isChosen,
+        formula: `IF(${choice}="",0,IF(COUNTIF(${names},${choice})>0,1,0))`,
+        value: own.some((t) => t.abbreviation === chosen) ? 1 : 0,
+      },
+      ...steps,
+    ];
+  });
 }
 
 const joinLines = (...lines: string[]) => lines.filter((line) => line !== "").join("\n");
@@ -379,6 +432,7 @@ function getPlanSheet(
 }
 
 const getName = (teacher: Teacher) => `${teacher.first_name} ${teacher.last_name}`;
+const describeTeacher = (teacher: Teacher) => `${getName(teacher)} (${teacher.abbreviation})`;
 
 export function getOverviewPlans(layout: OverviewLayout): { plans: Sheet[]; calculation: Sheet } {
   const { timetable, classes, teachers, distribution } = layout;
@@ -391,13 +445,22 @@ export function getOverviewPlans(layout: OverviewLayout): { plans: Sheet[]; calc
     (teachers[0] as Teacher | undefined);
   const calculation = getCalculationSheet(layout, teacher?.abbreviation ?? "", cls?.name ?? "");
 
-  const find = (result: string, key: string, keys: string) =>
-    `INDEX('${distribution.sheet}'!${result},MATCH(${key},'${distribution.sheet}'!${keys},0))`;
+  const teacherName =
+    `INDEX('${distribution.sheet}'!${distribution.teacherNames},` +
+    `MATCH(${CHOICE},'${distribution.sheet}'!${distribution.abbreviations},0))`;
+  const firstRow = getClassTeacherRow(layout);
+  const column = (col: number) => {
+    const name = columnName(col);
+    return `'${CALCULATION_SHEET}'!$${name}$${firstRow}:$${name}$${firstRow + Math.max(1, classes.length) - 1}`;
+  };
+  const findClass = (result: number, key: string, keys: number) =>
+    `INDEX(${column(result)},MATCH(${key},${column(keys)},0))`;
+  const ownClassName = findClass(CLASS_TEACHER.className, "1", CLASS_TEACHER.isChosen);
+  const classTeacherNames = findClass(CLASS_TEACHER.names, CHOICE, CLASS_TEACHER.className);
   const ownClass = teacher?.is_class_teacher
     ? classes.find((c) => c.id === teacher.own_class_id)
     : undefined;
-  const classTeacher = teachers.find((t) => t.is_class_teacher && t.own_class_id === cls?.id);
-  const classTeacherKey = find(distribution.classTeachers, CHOICE, distribution.classNames);
+  const classTeachers = cls ? getClassTeachers(teachers, cls).map(describeTeacher).join(", ") : "";
 
   return {
     calculation,
@@ -409,8 +472,7 @@ export function getOverviewPlans(layout: OverviewLayout): { plans: Sheet[]; calc
         list: layout.lists.teachers,
         description: {
           formula:
-            `IFERROR(${find(distribution.teacherNames, CHOICE, distribution.abbreviations)},"")&` +
-            `IFERROR(", Klassenleitung "&${find(distribution.classNames, CHOICE, distribution.classTeachers)},"")`,
+            `IFERROR(${teacherName},"")&` + `IFERROR(", Klassenleitung "&${ownClassName},"")`,
           value:
             (teacher ? getName(teacher) : "") +
             (ownClass ? `, Klassenleitung ${ownClass.name}` : ""),
@@ -424,12 +486,8 @@ export function getOverviewPlans(layout: OverviewLayout): { plans: Sheet[]; calc
         choice: cls?.name ?? "",
         list: layout.lists.classes,
         description: {
-          formula:
-            `IFERROR("Klassenleitung: "&${find(distribution.teacherNames, classTeacherKey, distribution.abbreviations)}` +
-            `&" ("&${classTeacherKey}&")","")`,
-          value: classTeacher
-            ? `Klassenleitung: ${getName(classTeacher)} (${classTeacher.abbreviation})`
-            : "",
+          formula: `IFERROR(IF(${classTeacherNames}="","","Klassenleitung: "&${classTeacherNames}),"")`,
+          value: classTeachers && `Klassenleitung: ${classTeachers}`,
         },
         textColumn: RESULT.classText,
         flagColumn: RESULT.classFlag,

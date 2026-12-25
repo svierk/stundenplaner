@@ -58,10 +58,10 @@ const religion = {
   teacher_id: 2,
   teacher_abbreviation: "Cd",
 };
-const createOverview = (entries: TimetableEntry[]) => {
+const createOverview = (entries: TimetableEntry[], staff = teachers) => {
   const timetable = { id: 1, school_year: "2026/2027", entries } as Timetable;
   const [distribution, main, teacherPlan, classPlan, lists, calculation] = readWorkbook(
-    exportOverview({ timetable, classes, subjects, teachers }),
+    exportOverview({ timetable, classes, subjects, teachers: staff }),
   );
   return { distribution, main, teacherPlan, classPlan, lists, calculation };
 };
@@ -205,6 +205,30 @@ describe("Klassenplanung", () => {
       "IFERROR(MATCH('Klassenplanung'!$B$4,'Hauptstundenplan'!$C$3:$K$3,0),0)",
     );
     expect(calculation.formulas.G3).toContain("'Hauptstundenplan'!$C$6:$K$6");
+  });
+});
+
+describe("a class with several class teachers", () => {
+  const second = makeTeacher(2, "Cd", { is_class_teacher: true, own_class_id: 1 });
+  const overview = createOverview([makeEntry({ ...religion })], [teachers[0], second]);
+
+  it("lists them below each other in the distribution", () => {
+    const { cells, merges } = overview.distribution;
+    expect([cells.B5, cells.B6, cells.B7]).toEqual(["Ab", "Cd", undefined]);
+    expect(merges.some((merge) => merge.includes("B5:"))).toBe(false);
+  });
+
+  it("shows them together in the main timetable and highlights each of them", () => {
+    expect(overview.main.cells.E3).toBe("Ab, Cd");
+    expect(overview.main.xml).toContain("SEARCH(");
+  });
+
+  it("names them in the plans of the class and the teachers", () => {
+    expect(overview.classPlan.cells.D4).toBe("Klassenleitung: Kim Ab (Ab), Kim Cd (Cd)");
+    expect([overview.teacherPlan.cells.B4, overview.teacherPlan.cells.D4]).toEqual([
+      "Cd",
+      "Kim Cd, Klassenleitung 1a",
+    ]);
   });
 });
 

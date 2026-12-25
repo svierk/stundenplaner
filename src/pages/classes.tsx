@@ -7,6 +7,7 @@ import { useClassStore } from "@/stores/class-store";
 import { useTeacherStore } from "@/stores/teacher-store";
 import { useToast } from "@/hooks/use-toast";
 import { confirmAction } from "@/utils/confirm-action";
+import { getClassTeachers } from "@/utils/class-teachers";
 import { loadData } from "@/utils/load-data";
 import { ListState } from "@/components/ui/list-state";
 import { NoMatchesRow, SearchField } from "@/components/ui/search-field";
@@ -38,9 +39,12 @@ export function ClassesPage() {
       case "name":
         return a.name.localeCompare(b.name) * dir;
       case "teacher": {
-        const ta = teachers.find((t) => t.own_class_id === a.id)?.last_name ?? "";
-        const tb = teachers.find((t) => t.own_class_id === b.id)?.last_name ?? "";
-        return ta.localeCompare(tb) * dir;
+        const [first, second] = [a, b].map((cls) =>
+          getClassTeachers(teachers, cls)
+            .map((t) => t.last_name)
+            .join(" "),
+        );
+        return first.localeCompare(second) * dir;
       }
       case "grade":
         return (a.grade_level - b.grade_level) * dir;
@@ -51,17 +55,13 @@ export function ClassesPage() {
     }
   });
 
-  const teacherOf = (cls: SchoolClass) => teachers.find((t) => t.own_class_id === cls.id);
-
-  const visible = sorted.filter((cls) => {
-    const teacher = teacherOf(cls);
-    return matchesSearch(search, [
+  const visible = sorted.filter((cls) =>
+    matchesSearch(search, [
       cls.name,
       `Klasse ${cls.grade_level}`,
-      teacher?.first_name,
-      teacher?.last_name,
-    ]);
-  });
+      ...getClassTeachers(teachers, cls).flatMap((t) => [t.first_name, t.last_name]),
+    ]),
+  );
 
   useEffect(() => {
     loadData(fetch, fetchTeachers);
@@ -178,10 +178,12 @@ export function ClassesPage() {
                 >
                   <td className="p-3 font-medium">{cls.name}</td>
                   <td className="p-3 text-muted-foreground">
-                    {(() => {
-                      const t = teacherOf(cls);
-                      return t ? `${t.last_name}, ${t.first_name}` : "–";
-                    })()}
+                    {getClassTeachers(teachers, cls).map((t) => (
+                      <div key={t.id}>
+                        {t.last_name}, {t.first_name}
+                      </div>
+                    ))}
+                    {getClassTeachers(teachers, cls).length === 0 && "–"}
                   </td>
                   <td className="p-3">
                     <Badge variant="secondary">Klasse {cls.grade_level}</Badge>

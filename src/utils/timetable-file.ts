@@ -52,12 +52,8 @@ export function createTimetableFile(timetable: Timetable, config: Configuration)
     subjects: config.subjects.filter((s) => subjectIds.has(s.id)),
     teachers: config.teachers
       .filter((t) => teacherIds.has(t.id))
-      // The kind of duty can be personal and is not needed. The name must not be empty though,
-      // because the form for teachers would then remove the hours as well.
-      .map((t) => ({
-        ...t,
-        additional_duty_name: t.additional_duty_name ? "Zusatzaufgabe" : null,
-      })),
+      // The reason for a reduction of the hours can be personal and is not needed
+      .map((t) => ({ ...t, additional_duty_name: null })),
     entries: entries.map((e) => ({
       class_id: e.class_id,
       subject_id: e.subject_id,

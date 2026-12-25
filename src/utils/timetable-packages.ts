@@ -78,12 +78,11 @@ export interface Companion {
   kind: DoubleStaffKind;
   hosts: Lesson[];
   host: Lesson | null;
-  hostTeacher: number; // -1 if any teacher is fine
+  hostTeachers: number[]; // empty if any teacher is fine
 }
 
 export interface ClassPart {
   subjects: number[];
-  sources: (Role | number)[]; // by subject: who teaches it, a role or a fixed teacher
   preferDouble: boolean[]; // by subject
   regular: boolean;
   wholeClass: boolean; // regular lesson for all children, unlike e.g. Religion
@@ -326,15 +325,13 @@ class PackageBuilder {
       l.assignments.map((a) => ({
         subject: subjects[l.subject],
         cls: a.cls,
-        source: l.role ?? l.fixedTeacher,
       })),
     );
     const parts: ClassPart[] = [];
-    for (const { subject, cls, source } of members) {
+    for (const { subject, cls } of members) {
       const c = this.grid.classes.get(cls.id)!;
       parts[c] ??= {
         subjects: [],
-        sources: [],
         preferDouble: [],
         regular: false,
         wholeClass: false,
@@ -343,7 +340,6 @@ class PackageBuilder {
       const part = parts[c];
       const isRegular = !isAgAssignment(subject, cls.grade_level);
       part.subjects.push(this.grid.subjects.get(subject.id)!);
-      part.sources.push(source);
       part.preferDouble.push(prefersDoublePeriods(subject, cls.grade_level));
       part.regular ||= isRegular;
       part.wholeClass ||= isRegular && !this.grid.splitPartners[c].has(subject.id);
@@ -407,27 +403,32 @@ class PackageBuilder {
         const own = lessons.filter((l) => l.subject === subject);
         const independent = own.filter((l) => l.fixedTeacher === teacher);
         const regular = own.filter((l) => l.role);
-        const { guided_hours, observation_hours } = config;
+        const { guided_hours, observation_hours, observation_teacher_ids } = config;
+        const observed = observation_teacher_ids.flatMap((id) => this.grid.teachers.get(id) ?? []);
         return [
           ...this.seat(1, { teacher: mentor, kind: "mentored", hosts: independent }),
-          ...this.seat(guided_hours, { teacher, kind: "guided", hosts: regular }, mentor),
-          ...this.seat(observation_hours, { teacher, kind: "observation", hosts: regular }),
+          ...this.seat(guided_hours, { teacher, kind: "guided", hosts: regular }, [mentor]),
+          ...this.seat(
+            observation_hours,
+            { teacher, kind: "observation", hosts: regular },
+            observed,
+          ),
         ];
       });
     });
   }
 
-  /** Finds a first lesson for each hour, if possible one of `hostTeacher`. */
+  /** Finds a first lesson for each hour, if possible one of `hostTeachers`. */
   private seat(
     count: number,
     companion: Pick<Companion, "teacher" | "kind" | "hosts">,
-    hostTeacher = -1,
+    hostTeachers: number[] = [],
   ): Companion[] {
     if (companion.hosts.length === 0) return [];
     return Array.from({ length: count }, () => {
-      const created: Companion = { ...companion, hostTeacher, host: null };
+      const created: Companion = { ...companion, hostTeachers, host: null };
       const host = sortByRanks(shuffle(companion.hosts), (l) => [
-        teacherOf(l) === hostTeacher ? 0 : 1,
+        hostTeachers.includes(teacherOf(l)) ? 0 : 1,
       ]).find((l) => !l.companion);
       if (host) {
         host.companion = created;

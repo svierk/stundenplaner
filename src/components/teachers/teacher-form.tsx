@@ -180,6 +180,21 @@ function TrainingSubjectConfigEditor({
     });
   };
 
+  const toggleObservedTeacher = (teacherId: number) => {
+    onChange({
+      ...config,
+      observation_teacher_ids: config.observation_teacher_ids.includes(teacherId)
+        ? config.observation_teacher_ids.filter((t) => t !== teacherId)
+        : [...config.observation_teacher_ids, teacherId],
+    });
+  };
+  // Everyone who may teach the subject, and those already chosen so that they can be removed
+  const observableTeachers = mentorCandidates.filter(
+    (t) =>
+      !t.forbidden_subject_ids.includes(config.subject_id) ||
+      config.observation_teacher_ids.includes(t.id),
+  );
+
   return (
     <div className="rounded-md border border-gray-200 p-3 space-y-3 bg-gray-50">
       <p className="text-sm font-medium">{title}</p>
@@ -293,6 +308,28 @@ function TrainingSubjectConfigEditor({
           ))}
         </div>
       </div>
+
+      {config.observation_hours > 0 && (
+        <fieldset className="space-y-1.5">
+          <legend className="text-sm font-medium text-muted-foreground">Hospitation bei</legend>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 max-h-36 overflow-y-auto rounded-md border border-gray-200 bg-white p-2">
+            {observableTeachers.map((t) => (
+              <label key={t.id} className="flex items-center gap-1.5 cursor-pointer text-sm">
+                <Checkbox
+                  checked={config.observation_teacher_ids.includes(t.id)}
+                  onCheckedChange={() => toggleObservedTeacher(t.id)}
+                />
+                <span>
+                  {t.abbreviation} – {t.first_name} {t.last_name}
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Ohne Auswahl kommt jede Lehrkraft infrage, die das Fach unterrichtet.
+          </p>
+        </fieldset>
+      )}
     </div>
   );
 }
@@ -319,10 +356,12 @@ export function TeacherForm({
   const [forbiddenSubjectIds, setForbiddenSubjectIds] = useState<number[]>(
     initial?.forbidden_subject_ids ?? [],
   );
-  const [hasAdditionalDuty, setHasAdditionalDuty] = useState(!!initial?.additional_duty_name);
+  const [hasAdditionalDuty, setHasAdditionalDuty] = useState(
+    !!initial?.additional_duty_name || !!initial?.additional_duty_hours,
+  );
   const [additionalDutyName, setAdditionalDutyName] = useState(initial?.additional_duty_name ?? "");
   const [additionalDutyHours, setAdditionalDutyHours] = useState(
-    initial?.additional_duty_hours ?? 1,
+    initial?.additional_duty_hours || 1,
   );
   const [hasFreeSlots, setHasFreeSlots] = useState(initial?.has_free_slots ?? false);
   const [freeSlots, setFreeSlots] = useState<number[]>(initial?.free_slots ?? []);
@@ -468,7 +507,7 @@ export function TeacherForm({
               )}
             </div>
 
-            {/* Hat Zusatzaufgabe */}
+            {/* Hat Ermäßigungsstunden */}
             <div className="space-y-2 p-3">
               <div className="flex items-center gap-2">
                 <Checkbox
@@ -476,12 +515,12 @@ export function TeacherForm({
                   checked={hasAdditionalDuty}
                   onCheckedChange={(v) => setHasAdditionalDuty(!!v)}
                 />
-                <Label htmlFor="additionalDuty">Hat Zusatzaufgabe</Label>
+                <Label htmlFor="additionalDuty">Hat Ermäßigungsstunden</Label>
               </div>
               {hasAdditionalDuty && (
                 <div className="pl-6 grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label className="text-sm text-muted-foreground">Bezeichnung</Label>
+                    <Label className="text-sm text-muted-foreground">Grund (optional)</Label>
                     <Input
                       value={additionalDutyName}
                       onChange={(e) => setAdditionalDutyName(e.target.value)}
@@ -489,7 +528,9 @@ export function TeacherForm({
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-sm text-muted-foreground">Stundenreduktion/Woche</Label>
+                    <Label className="text-sm text-muted-foreground">
+                      Ermäßigungsstunden/Woche
+                    </Label>
                     <Input
                       type="number"
                       min={1}
