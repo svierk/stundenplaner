@@ -1,14 +1,16 @@
 import { NavLink } from "react-router-dom";
-import { BookOpen, Users, GraduationCap, CalendarDays, Settings, LayoutGrid } from "lucide-react";
+import { BookOpen, Users, GraduationCap, Settings, LayoutGrid } from "lucide-react";
+import { TimetableIcon } from "@/components/ui/timetable-icon";
 import { cn } from "@/lib/utils";
 import { version } from "../../../package.json";
+import logo from "../../../src-tauri/icons/icon.svg";
 
 const navItems = [
   { to: "/", label: "Dashboard", icon: LayoutGrid, end: true },
   { to: "/subjects", label: "Fächer", icon: BookOpen },
   { to: "/teachers", label: "Lehrkräfte", icon: Users },
   { to: "/classes", label: "Klassen", icon: GraduationCap },
-  { to: "/timetable", label: "Stundenplan", icon: CalendarDays },
+  { to: "/timetable", label: "Stundenplan", icon: TimetableIcon },
   { to: "/settings", label: "Einstellungen", icon: Settings },
 ];
 
@@ -16,9 +18,7 @@ export function Sidebar() {
   return (
     <aside className="flex h-full w-56 flex-col border-r border-gray-200 bg-white shadow-sm">
       <div className="flex h-14 items-center gap-2.5 border-b border-gray-200 px-4">
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary">
-          <CalendarDays className="h-4 w-4 text-white" />
-        </div>
+        <img src={logo} alt="" className="h-8 w-8" />
         <span className="font-semibold text-sm tracking-tight text-gray-900">Stundenplaner</span>
       </div>
       <nav className="flex flex-col gap-0.5 p-3 flex-1">

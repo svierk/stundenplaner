@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, Users, GraduationCap, CalendarDays, ArrowRight } from "lucide-react";
+import { BookOpen, Users, GraduationCap, ArrowRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { TimetableIcon } from "@/components/ui/timetable-icon";
 import { useSubjectStore } from "@/stores/subject-store";
 import { useTeacherStore } from "@/stores/teacher-store";
 import { useClassStore } from "@/stores/class-store";
@@ -44,7 +45,7 @@ export function DashboardPage() {
     {
       label: "Stundenpläne",
       count: timetables.length,
-      icon: CalendarDays,
+      icon: TimetableIcon,
       to: "/timetable",
       color: "text-purple-500",
     },
@@ -91,7 +92,7 @@ export function DashboardPage() {
           <div className="flex gap-2">
             <Button asChild variant="default">
               <Link to="/timetable">
-                <CalendarDays className="h-4 w-4" />
+                <TimetableIcon className="h-4 w-4" />
                 Stundenplan generieren
               </Link>
             </Button>

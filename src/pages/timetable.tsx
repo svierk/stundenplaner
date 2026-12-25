@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, Play, Trash2, Loader2, Settings2, Table2, Upload } from "lucide-react";
+import { Play, Trash2, Loader2, Settings2, Table2, Upload } from "lucide-react";
 import { ExportButtons, type ExportFormat } from "@/components/timetable/export-buttons";
 import { getClassParts, getTeacherParts } from "@/components/timetable/lesson-parts";
 import { LessonTile } from "@/components/timetable/lesson-tile";
@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { TimetableIcon } from "@/components/ui/timetable-icon";
 import { useSubjectStore } from "@/stores/subject-store";
 import { useTeacherStore } from "@/stores/teacher-store";
 import { useClassStore } from "@/stores/class-store";
@@ -556,7 +557,7 @@ export function TimetablePage() {
             </>
           ) : (
             <>
-              <CalendarDays className="h-8 w-8 opacity-30" />
+              <TimetableIcon className="h-8 w-8 opacity-30" />
               <p className="text-sm">Kein Stundenplan ausgewählt</p>
               <p className="text-xs opacity-60">
                 Nutze den Button oben rechts, um einen neuen Stundenplan zu generieren.
