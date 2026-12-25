@@ -13,6 +13,31 @@ const findTeacher = async (id: number) => (await db.getTeachers()).find((t) => t
 
 beforeEach(clearDatabase);
 
+describe("connection", () => {
+  // A fresh copy of the module that has not connected yet, as after the start of the app
+  async function startApp() {
+    vi.resetModules();
+    const { default: plugin } = await import("@tauri-apps/plugin-sql");
+    const load = vi.spyOn(plugin, "load");
+    return { load, app: await import("./database") };
+  }
+
+  it("waits for the tables if several pages load data at the first start", async () => {
+    const { load, app } = await startApp();
+    const queries = [app.getSubjects(), app.getTeachers(), app.getClasses(), app.getTimetables()];
+    await Promise.all(queries);
+    expect(load).toHaveBeenCalledOnce();
+  });
+
+  it("connects again after a failed attempt", async () => {
+    const { load, app } = await startApp();
+    load.mockRejectedValueOnce("gesperrt");
+    await expect(app.getClasses()).rejects.toBe("gesperrt");
+    expect(await app.getClasses()).toEqual([]);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("classes", () => {
   it("creates, changes and deletes a class", async () => {
     const id = await db.createClass(classData("1a"));

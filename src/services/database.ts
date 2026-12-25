@@ -16,76 +16,84 @@ import type {
   DoubleStaffKind,
 } from "@/types";
 
-let db: Database | null = null;
+let connection: Promise<Database> | null = null;
 
-export async function getDb(): Promise<Database> {
-  if (!db) {
-    db = await Database.load("sqlite:stundenplaner.db");
-    // Ensure schema additions from later migrations exist even when the Rust binary
-    // hasn't been recompiled yet (e.g. after a frontend-only hot-reload).
-    await db.execute(`CREATE TABLE IF NOT EXISTS subject_no_parallel_with (
+/**
+ * All callers share one connection attempt: the SQL plugin runs the migrations only for the
+ * first `load`. A second one would use the database while they are still running.
+ */
+export function getDb(): Promise<Database> {
+  connection ??= connect().catch((err: unknown) => {
+    connection = null;
+    throw err;
+  });
+  return connection;
+}
+
+async function connect(): Promise<Database> {
+  const db = await Database.load("sqlite:stundenplaner.db");
+  // Ensure schema additions from later migrations exist even when the Rust binary
+  // hasn't been recompiled yet (e.g. after a frontend-only hot-reload).
+  await db.execute(`CREATE TABLE IF NOT EXISTS subject_no_parallel_with (
       subject_id       INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
       other_subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
       PRIMARY KEY (subject_id, other_subject_id)
     )`);
-    // Classes that share a subject simultaneously with the same teacher (Cases 2 & 3)
-    await db.execute(`CREATE TABLE IF NOT EXISTS subject_coupled_classes (
+  // Classes that share a subject simultaneously with the same teacher (Cases 2 & 3)
+  await db.execute(`CREATE TABLE IF NOT EXISTS subject_coupled_classes (
       subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
       class_id   INTEGER NOT NULL REFERENCES classes(id)   ON DELETE CASCADE,
       PRIMARY KEY (subject_id, class_id)
     )`);
-    // Bidirectional partner-subject link: both (A,B) and (B,A) are stored (Cases 1 & 3)
-    await db.execute(`CREATE TABLE IF NOT EXISTS subject_parallel_partner (
+  // Bidirectional partner-subject link: both (A,B) and (B,A) are stored (Cases 1 & 3)
+  await db.execute(`CREATE TABLE IF NOT EXISTS subject_parallel_partner (
       subject_id         INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
       partner_subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
       PRIMARY KEY (subject_id, partner_subject_id)
     )`);
-    // Classes for which this subject does not take place (e.g. Kath. Religion for 2a, 3a, 4a)
-    await db.execute(`CREATE TABLE IF NOT EXISTS subject_excluded_classes (
+  // Classes for which this subject does not take place (e.g. Kath. Religion for 2a, 3a, 4a)
+  await db.execute(`CREATE TABLE IF NOT EXISTS subject_excluded_classes (
       subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
       class_id   INTEGER NOT NULL REFERENCES classes(id)  ON DELETE CASCADE,
       PRIMARY KEY (subject_id, class_id)
     )`);
-    // ALTER TABLE doesn't support IF NOT EXISTS in SQLite; catch the benign "duplicate column" error.
-    try {
-      await db.execute(
-        "ALTER TABLE subjects ADD COLUMN no_double_staffing INTEGER NOT NULL DEFAULT 0",
-      );
-    } catch {
-      /* column already exists */
-    }
-    try {
-      await db.execute(
-        "ALTER TABLE subjects ADD COLUMN no_repeat_per_day INTEGER NOT NULL DEFAULT 0",
-      );
-    } catch {
-      /* column already exists */
-    }
-    try {
-      await db.execute(
-        "ALTER TABLE subjects ADD COLUMN must_be_boundary INTEGER NOT NULL DEFAULT 0",
-      );
-    } catch {
-      /* column already exists */
-    }
-    try {
-      await db.execute("ALTER TABLE timetables ADD COLUMN warnings TEXT NOT NULL DEFAULT '[]'");
-    } catch {
-      /* column already exists */
-    }
-    try {
-      await db.execute("ALTER TABLE subjects ADD COLUMN category TEXT NOT NULL DEFAULT 'minor'");
-    } catch {
-      /* column already exists */
-    }
-    try {
-      await db.execute("ALTER TABLE subject_grade_configs ADD COLUMN category_override TEXT");
-    } catch {
-      /* column already exists */
-    }
-    // Everything from migration 19 on is only created by the migrations: adding it here
-    // as well would make them fail.
+  // ALTER TABLE doesn't support IF NOT EXISTS in SQLite; catch the benign "duplicate column" error.
+  try {
+    await db.execute(
+      "ALTER TABLE subjects ADD COLUMN no_double_staffing INTEGER NOT NULL DEFAULT 0",
+    );
+  } catch {
+    /* column already exists */
   }
+  try {
+    await db.execute(
+      "ALTER TABLE subjects ADD COLUMN no_repeat_per_day INTEGER NOT NULL DEFAULT 0",
+    );
+  } catch {
+    /* column already exists */
+  }
+  try {
+    await db.execute("ALTER TABLE subjects ADD COLUMN must_be_boundary INTEGER NOT NULL DEFAULT 0");
+  } catch {
+    /* column already exists */
+  }
+  try {
+    await db.execute("ALTER TABLE timetables ADD COLUMN warnings TEXT NOT NULL DEFAULT '[]'");
+  } catch {
+    /* column already exists */
+  }
+  try {
+    await db.execute("ALTER TABLE subjects ADD COLUMN category TEXT NOT NULL DEFAULT 'minor'");
+  } catch {
+    /* column already exists */
+  }
+  try {
+    await db.execute("ALTER TABLE subject_grade_configs ADD COLUMN category_override TEXT");
+  } catch {
+    /* column already exists */
+  }
+  // Everything from migration 19 on is only created by the migrations: adding it here
+  // as well would make them fail.
   return db;
 }
 
