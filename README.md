@@ -1,6 +1,7 @@
 # <img src="./src-tauri/icons/icon.svg" alt="" width="36" align="top"> Stundenplaner
 
 [![Validation](https://github.com/svierk/stundenplaner/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/svierk/stundenplaner/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/svierk/stundenplaner?sort=semver)](https://github.com/svierk/stundenplaner/releases/latest)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=svierk_stundenplaner&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=svierk_stundenplaner)
 [![codecov](https://codecov.io/gh/svierk/stundenplaner/branch/main/graph/badge.svg)](https://codecov.io/gh/svierk/stundenplaner)
 
