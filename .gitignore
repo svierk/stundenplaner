@@ -23,3 +23,7 @@ coverage
 # Tauri
 src-tauri/target/
 src-tauri/gen/
+
+# VitePress docs
+docs/.vitepress/dist/
+docs/.vitepress/cache/

@@ -15,14 +15,12 @@ import {
   fill,
   firstColumn,
   renderPage,
+  section,
 } from "@/test/render-page";
 import { TeachersPage } from "./teachers";
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({ confirm: vi.fn() }));
 vi.mock("@tauri-apps/plugin-sql", () => import("@/test/memory-database"));
-
-/** The part of the form below a heading. */
-const section = (label: string) => within(screen.getByText(label).parentElement!);
 
 const fillName = async (firstName: string, lastName: string, abbreviation: string) => {
   await fill(screen.getByPlaceholderText("Max"), firstName);

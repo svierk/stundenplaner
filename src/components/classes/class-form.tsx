@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { HelpButton } from "@/components/help/help-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -59,11 +60,16 @@ export function ClassForm({ onClose, onSubmit, initial }: Readonly<ClassFormProp
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Klassenbezeichnung</Label>
+              <div className="flex min-h-4 items-center">
+                <Label>Klassenbezeichnung</Label>
+              </div>
               <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="z.B. 3a" />
             </div>
             <div className="space-y-1.5">
-              <Label>Klassenstufe</Label>
+              <div className="flex items-center gap-1.5">
+                <Label>Klassenstufe</Label>
+                <HelpButton setting="classGrade" />
+              </div>
               <Select
                 value={gradeLevel.toString()}
                 onValueChange={(v) => setGradeLevel(Number(v) as GradeLevel)}
@@ -89,6 +95,7 @@ export function ClassForm({ onClose, onSubmit, initial }: Readonly<ClassFormProp
               onCheckedChange={(v) => setAllowFreePeriods(!!v)}
             />
             <Label htmlFor="freePeriods">Freistunden erlauben</Label>
+            <HelpButton setting="classFreePeriods" />
           </div>
         </div>
 

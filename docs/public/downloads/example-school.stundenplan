@@ -1,0 +1,3040 @@
+{
+  "format": "stundenplaner-timetable",
+  "version": 1,
+  "name": "Beispielschule 2026/2027",
+  "school_year": "2026/2027",
+  "warnings": [],
+  "classes": [
+    {
+      "id": 1,
+      "name": "1a",
+      "grade_level": 1,
+      "allow_free_periods": false,
+      "created_at": "2026-12-25 23:50:08"
+    },
+    {
+      "id": 2,
+      "name": "1b",
+      "grade_level": 1,
+      "allow_free_periods": false,
+      "created_at": "2026-12-25 23:50:08"
+    },
+    {
+      "id": 3,
+      "name": "2a",
+      "grade_level": 2,
+      "allow_free_periods": false,
+      "created_at": "2026-12-25 23:50:08"
+    },
+    {
+      "id": 4,
+      "name": "2b",
+      "grade_level": 2,
+      "allow_free_periods": false,
+      "created_at": "2026-12-25 23:50:08"
+    },
+    {
+      "id": 5,
+      "name": "3a",
+      "grade_level": 3,
+      "allow_free_periods": false,
+      "created_at": "2026-12-25 23:50:08"
+    },
+    {
+      "id": 6,
+      "name": "3b",
+      "grade_level": 3,
+      "allow_free_periods": false,
+      "created_at": "2026-12-25 23:50:08"
+    },
+    {
+      "id": 7,
+      "name": "4a",
+      "grade_level": 4,
+      "allow_free_periods": false,
+      "created_at": "2026-12-25 23:50:08"
+    },
+    {
+      "id": 8,
+      "name": "4b",
+      "grade_level": 4,
+      "allow_free_periods": false,
+      "created_at": "2026-12-25 23:50:08"
+    }
+  ],
+  "subjects": [
+    {
+      "id": 11,
+      "name": "Chor-AG",
+      "created_at": "2026-12-25 23:50:08",
+      "category": "activity",
+      "no_double_periods": false,
+      "no_double_staffing": true,
+      "no_repeat_per_day": false,
+      "must_be_boundary": false,
+      "no_parallel_classes": false,
+      "no_parallel_subject_ids": [],
+      "coupled_class_ids": [
+        5,
+        6
+      ],
+      "excluded_class_ids": [],
+      "parallel_partner_subject_ids": [],
+      "grade_configs": [
+        {
+          "id": 36,
+          "subject_id": 11,
+          "grade_level": 3,
+          "hours_per_week": 1,
+          "prefer_double_periods": false
+        }
+      ],
+      "allowed_days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "allowed_slots": []
+    },
+    {
+      "id": 1,
+      "name": "Deutsch",
+      "created_at": "2026-12-25 23:50:08",
+      "category": "main",
+      "no_double_periods": false,
+      "no_double_staffing": false,
+      "no_repeat_per_day": false,
+      "must_be_boundary": false,
+      "no_parallel_classes": false,
+      "no_parallel_subject_ids": [],
+      "coupled_class_ids": [],
+      "excluded_class_ids": [],
+      "parallel_partner_subject_ids": [
+        10
+      ],
+      "grade_configs": [
+        {
+          "id": 1,
+          "subject_id": 1,
+          "grade_level": 1,
+          "hours_per_week": 7,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 2,
+          "subject_id": 1,
+          "grade_level": 2,
+          "hours_per_week": 7,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 3,
+          "subject_id": 1,
+          "grade_level": 3,
+          "hours_per_week": 6,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 4,
+          "subject_id": 1,
+          "grade_level": 4,
+          "hours_per_week": 6,
+          "prefer_double_periods": false
+        }
+      ],
+      "allowed_days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "allowed_slots": []
+    },
+    {
+      "id": 4,
+      "name": "Englisch",
+      "created_at": "2026-12-25 23:50:08",
+      "category": "minor",
+      "no_double_periods": false,
+      "no_double_staffing": false,
+      "no_repeat_per_day": true,
+      "must_be_boundary": false,
+      "no_parallel_classes": false,
+      "no_parallel_subject_ids": [],
+      "coupled_class_ids": [],
+      "excluded_class_ids": [],
+      "parallel_partner_subject_ids": [],
+      "grade_configs": [
+        {
+          "id": 13,
+          "subject_id": 4,
+          "grade_level": 3,
+          "hours_per_week": 2,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 14,
+          "subject_id": 4,
+          "grade_level": 4,
+          "hours_per_week": 2,
+          "prefer_double_periods": false
+        }
+      ],
+      "allowed_days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "allowed_slots": []
+    },
+    {
+      "id": 10,
+      "name": "Förderung",
+      "created_at": "2026-12-25 23:50:08",
+      "category": "minor",
+      "no_double_periods": false,
+      "no_double_staffing": true,
+      "no_repeat_per_day": false,
+      "must_be_boundary": false,
+      "no_parallel_classes": false,
+      "no_parallel_subject_ids": [],
+      "coupled_class_ids": [
+        1,
+        2
+      ],
+      "excluded_class_ids": [],
+      "parallel_partner_subject_ids": [
+        1
+      ],
+      "grade_configs": [
+        {
+          "id": 35,
+          "subject_id": 10,
+          "grade_level": 1,
+          "hours_per_week": 1,
+          "prefer_double_periods": false
+        }
+      ],
+      "allowed_days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "allowed_slots": []
+    },
+    {
+      "id": 5,
+      "name": "Kunst",
+      "created_at": "2026-12-25 23:50:08",
+      "category": "minor",
+      "no_double_periods": false,
+      "no_double_staffing": false,
+      "no_repeat_per_day": false,
+      "must_be_boundary": false,
+      "no_parallel_classes": false,
+      "no_parallel_subject_ids": [],
+      "coupled_class_ids": [],
+      "excluded_class_ids": [],
+      "parallel_partner_subject_ids": [],
+      "grade_configs": [
+        {
+          "id": 15,
+          "subject_id": 5,
+          "grade_level": 1,
+          "hours_per_week": 2,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 16,
+          "subject_id": 5,
+          "grade_level": 2,
+          "hours_per_week": 2,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 17,
+          "subject_id": 5,
+          "grade_level": 3,
+          "hours_per_week": 2,
+          "prefer_double_periods": true
+        },
+        {
+          "id": 18,
+          "subject_id": 5,
+          "grade_level": 4,
+          "hours_per_week": 2,
+          "prefer_double_periods": true
+        }
+      ],
+      "allowed_days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "allowed_slots": []
+    },
+    {
+      "id": 2,
+      "name": "Mathematik",
+      "created_at": "2026-12-25 23:50:08",
+      "category": "main",
+      "no_double_periods": false,
+      "no_double_staffing": false,
+      "no_repeat_per_day": false,
+      "must_be_boundary": false,
+      "no_parallel_classes": false,
+      "no_parallel_subject_ids": [],
+      "coupled_class_ids": [],
+      "excluded_class_ids": [],
+      "parallel_partner_subject_ids": [],
+      "grade_configs": [
+        {
+          "id": 5,
+          "subject_id": 2,
+          "grade_level": 1,
+          "hours_per_week": 5,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 6,
+          "subject_id": 2,
+          "grade_level": 2,
+          "hours_per_week": 5,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 7,
+          "subject_id": 2,
+          "grade_level": 3,
+          "hours_per_week": 5,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 8,
+          "subject_id": 2,
+          "grade_level": 4,
+          "hours_per_week": 5,
+          "prefer_double_periods": false
+        }
+      ],
+      "allowed_days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "allowed_slots": []
+    },
+    {
+      "id": 6,
+      "name": "Musik",
+      "created_at": "2026-12-25 23:50:08",
+      "category": "minor",
+      "no_double_periods": true,
+      "no_double_staffing": false,
+      "no_repeat_per_day": false,
+      "must_be_boundary": false,
+      "no_parallel_classes": false,
+      "no_parallel_subject_ids": [],
+      "coupled_class_ids": [],
+      "excluded_class_ids": [],
+      "parallel_partner_subject_ids": [],
+      "grade_configs": [
+        {
+          "id": 19,
+          "subject_id": 6,
+          "grade_level": 1,
+          "hours_per_week": 1,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 20,
+          "subject_id": 6,
+          "grade_level": 2,
+          "hours_per_week": 1,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 21,
+          "subject_id": 6,
+          "grade_level": 3,
+          "hours_per_week": 2,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 22,
+          "subject_id": 6,
+          "grade_level": 4,
+          "hours_per_week": 2,
+          "prefer_double_periods": false
+        }
+      ],
+      "allowed_days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "allowed_slots": []
+    },
+    {
+      "id": 9,
+      "name": "Philosophie",
+      "created_at": "2026-12-25 23:50:08",
+      "category": "minor",
+      "no_double_periods": false,
+      "no_double_staffing": true,
+      "no_repeat_per_day": false,
+      "must_be_boundary": false,
+      "no_parallel_classes": false,
+      "no_parallel_subject_ids": [],
+      "coupled_class_ids": [],
+      "excluded_class_ids": [],
+      "parallel_partner_subject_ids": [
+        8
+      ],
+      "grade_configs": [
+        {
+          "id": 31,
+          "subject_id": 9,
+          "grade_level": 1,
+          "hours_per_week": 2,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 32,
+          "subject_id": 9,
+          "grade_level": 2,
+          "hours_per_week": 2,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 33,
+          "subject_id": 9,
+          "grade_level": 3,
+          "hours_per_week": 2,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 34,
+          "subject_id": 9,
+          "grade_level": 4,
+          "hours_per_week": 2,
+          "prefer_double_periods": false
+        }
+      ],
+      "allowed_days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "allowed_slots": []
+    },
+    {
+      "id": 8,
+      "name": "Religion",
+      "created_at": "2026-12-25 23:50:08",
+      "category": "minor",
+      "no_double_periods": false,
+      "no_double_staffing": true,
+      "no_repeat_per_day": false,
+      "must_be_boundary": false,
+      "no_parallel_classes": false,
+      "no_parallel_subject_ids": [],
+      "coupled_class_ids": [],
+      "excluded_class_ids": [],
+      "parallel_partner_subject_ids": [
+        9
+      ],
+      "grade_configs": [
+        {
+          "id": 27,
+          "subject_id": 8,
+          "grade_level": 1,
+          "hours_per_week": 2,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 28,
+          "subject_id": 8,
+          "grade_level": 2,
+          "hours_per_week": 2,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 29,
+          "subject_id": 8,
+          "grade_level": 3,
+          "hours_per_week": 2,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 30,
+          "subject_id": 8,
+          "grade_level": 4,
+          "hours_per_week": 2,
+          "prefer_double_periods": false
+        }
+      ],
+      "allowed_days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "allowed_slots": []
+    },
+    {
+      "id": 3,
+      "name": "Sachunterricht",
+      "created_at": "2026-12-25 23:50:08",
+      "category": "minor",
+      "no_double_periods": false,
+      "no_double_staffing": false,
+      "no_repeat_per_day": false,
+      "must_be_boundary": false,
+      "no_parallel_classes": false,
+      "no_parallel_subject_ids": [],
+      "coupled_class_ids": [],
+      "excluded_class_ids": [],
+      "parallel_partner_subject_ids": [],
+      "grade_configs": [
+        {
+          "id": 9,
+          "subject_id": 3,
+          "grade_level": 1,
+          "hours_per_week": 3,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 10,
+          "subject_id": 3,
+          "grade_level": 2,
+          "hours_per_week": 3,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 11,
+          "subject_id": 3,
+          "grade_level": 3,
+          "hours_per_week": 4,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 12,
+          "subject_id": 3,
+          "grade_level": 4,
+          "hours_per_week": 4,
+          "prefer_double_periods": false
+        }
+      ],
+      "allowed_days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "allowed_slots": []
+    },
+    {
+      "id": 12,
+      "name": "Schach-AG",
+      "created_at": "2026-12-25 23:50:08",
+      "category": "activity",
+      "no_double_periods": false,
+      "no_double_staffing": true,
+      "no_repeat_per_day": false,
+      "must_be_boundary": false,
+      "no_parallel_classes": false,
+      "no_parallel_subject_ids": [],
+      "coupled_class_ids": [
+        7,
+        8
+      ],
+      "excluded_class_ids": [],
+      "parallel_partner_subject_ids": [],
+      "grade_configs": [
+        {
+          "id": 37,
+          "subject_id": 12,
+          "grade_level": 4,
+          "hours_per_week": 1,
+          "prefer_double_periods": false
+        }
+      ],
+      "allowed_days": [
+        5
+      ],
+      "allowed_slots": [
+        6
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Sport",
+      "created_at": "2026-12-25 23:50:08",
+      "category": "minor",
+      "no_double_periods": false,
+      "no_double_staffing": false,
+      "no_repeat_per_day": true,
+      "must_be_boundary": false,
+      "no_parallel_classes": true,
+      "no_parallel_subject_ids": [],
+      "coupled_class_ids": [],
+      "excluded_class_ids": [],
+      "parallel_partner_subject_ids": [],
+      "grade_configs": [
+        {
+          "id": 23,
+          "subject_id": 7,
+          "grade_level": 1,
+          "hours_per_week": 2,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 24,
+          "subject_id": 7,
+          "grade_level": 2,
+          "hours_per_week": 2,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 25,
+          "subject_id": 7,
+          "grade_level": 3,
+          "hours_per_week": 3,
+          "prefer_double_periods": false
+        },
+        {
+          "id": 26,
+          "subject_id": 7,
+          "grade_level": 4,
+          "hours_per_week": 3,
+          "prefer_double_periods": false
+        }
+      ],
+      "allowed_days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "allowed_slots": []
+    }
+  ],
+  "teachers": [
+    {
+      "id": 1,
+      "first_name": "Anna",
+      "last_name": "Berger",
+      "abbreviation": "BER",
+      "hours_per_week": 24,
+      "is_class_teacher": true,
+      "has_free_day": false,
+      "free_days": [],
+      "own_class_id": 1,
+      "own_class_name": "1a",
+      "created_at": "2026-12-25 23:50:08",
+      "allowed_subjects": [
+        {
+          "subject_id": 1,
+          "class_ids": [
+            1
+          ]
+        },
+        {
+          "subject_id": 2,
+          "class_ids": [
+            1
+          ]
+        },
+        {
+          "subject_id": 3,
+          "class_ids": [
+            1
+          ]
+        },
+        {
+          "subject_id": 5,
+          "class_ids": [
+            1
+          ]
+        },
+        {
+          "subject_id": 10,
+          "class_ids": []
+        }
+      ],
+      "forbidden_subject_ids": [],
+      "additional_duty_name": null,
+      "additional_duty_hours": 0,
+      "has_free_slots": false,
+      "free_slots": [],
+      "is_trainee": false,
+      "training_subjects": []
+    },
+    {
+      "id": 8,
+      "first_name": "Stefan",
+      "last_name": "Brandt",
+      "abbreviation": "BRA",
+      "hours_per_week": 28,
+      "is_class_teacher": true,
+      "has_free_day": false,
+      "free_days": [],
+      "own_class_id": 8,
+      "own_class_name": "4b",
+      "created_at": "2026-12-25 23:50:08",
+      "allowed_subjects": [
+        {
+          "subject_id": 1,
+          "class_ids": [
+            8
+          ]
+        },
+        {
+          "subject_id": 2,
+          "class_ids": [
+            8
+          ]
+        },
+        {
+          "subject_id": 3,
+          "class_ids": [
+            8
+          ]
+        },
+        {
+          "subject_id": 5,
+          "class_ids": [
+            8
+          ]
+        },
+        {
+          "subject_id": 12,
+          "class_ids": []
+        }
+      ],
+      "forbidden_subject_ids": [],
+      "additional_duty_name": null,
+      "additional_duty_hours": 5,
+      "has_free_slots": false,
+      "free_slots": [],
+      "is_trainee": false,
+      "training_subjects": []
+    },
+    {
+      "id": 5,
+      "first_name": "Sabine",
+      "last_name": "Engel",
+      "abbreviation": "ENG",
+      "hours_per_week": 26,
+      "is_class_teacher": true,
+      "has_free_day": false,
+      "free_days": [],
+      "own_class_id": 5,
+      "own_class_name": "3a",
+      "created_at": "2026-12-25 23:50:08",
+      "allowed_subjects": [
+        {
+          "subject_id": 1,
+          "class_ids": [
+            5
+          ]
+        },
+        {
+          "subject_id": 2,
+          "class_ids": [
+            5
+          ]
+        },
+        {
+          "subject_id": 3,
+          "class_ids": [
+            5
+          ]
+        },
+        {
+          "subject_id": 4,
+          "class_ids": [
+            5,
+            6
+          ]
+        },
+        {
+          "subject_id": 5,
+          "class_ids": [
+            5
+          ]
+        }
+      ],
+      "forbidden_subject_ids": [],
+      "additional_duty_name": null,
+      "additional_duty_hours": 0,
+      "has_free_slots": false,
+      "free_slots": [],
+      "is_trainee": false,
+      "training_subjects": []
+    },
+    {
+      "id": 10,
+      "first_name": "Jonas",
+      "last_name": "Falk",
+      "abbreviation": "FAL",
+      "hours_per_week": 26,
+      "is_class_teacher": false,
+      "has_free_day": false,
+      "free_days": [],
+      "own_class_id": null,
+      "created_at": "2026-12-25 23:50:08",
+      "allowed_subjects": [
+        {
+          "subject_id": 7,
+          "class_ids": []
+        }
+      ],
+      "forbidden_subject_ids": [
+        8
+      ],
+      "additional_duty_name": null,
+      "additional_duty_hours": 0,
+      "has_free_slots": false,
+      "free_slots": [],
+      "is_trainee": false,
+      "training_subjects": []
+    },
+    {
+      "id": 3,
+      "first_name": "Julia",
+      "last_name": "Hoffmann",
+      "abbreviation": "HOF",
+      "hours_per_week": 20,
+      "is_class_teacher": true,
+      "has_free_day": false,
+      "free_days": [],
+      "own_class_id": 3,
+      "own_class_name": "2a",
+      "created_at": "2026-12-25 23:50:08",
+      "allowed_subjects": [
+        {
+          "subject_id": 1,
+          "class_ids": [
+            3
+          ]
+        },
+        {
+          "subject_id": 2,
+          "class_ids": [
+            3
+          ]
+        },
+        {
+          "subject_id": 3,
+          "class_ids": [
+            3
+          ]
+        },
+        {
+          "subject_id": 5,
+          "class_ids": [
+            3
+          ]
+        },
+        {
+          "subject_id": 6,
+          "class_ids": [
+            3
+          ]
+        }
+      ],
+      "forbidden_subject_ids": [],
+      "additional_duty_name": null,
+      "additional_duty_hours": 0,
+      "has_free_slots": true,
+      "free_slots": [
+        1
+      ],
+      "is_trainee": false,
+      "training_subjects": []
+    },
+    {
+      "id": 2,
+      "first_name": "Thomas",
+      "last_name": "Keller",
+      "abbreviation": "KEL",
+      "hours_per_week": 28,
+      "is_class_teacher": true,
+      "has_free_day": false,
+      "free_days": [],
+      "own_class_id": 2,
+      "own_class_name": "1b",
+      "created_at": "2026-12-25 23:50:08",
+      "allowed_subjects": [
+        {
+          "subject_id": 1,
+          "class_ids": [
+            2
+          ]
+        },
+        {
+          "subject_id": 2,
+          "class_ids": [
+            2
+          ]
+        },
+        {
+          "subject_id": 3,
+          "class_ids": [
+            2
+          ]
+        },
+        {
+          "subject_id": 5,
+          "class_ids": [
+            2
+          ]
+        },
+        {
+          "subject_id": 9,
+          "class_ids": []
+        }
+      ],
+      "forbidden_subject_ids": [],
+      "additional_duty_name": null,
+      "additional_duty_hours": 0,
+      "has_free_slots": false,
+      "free_slots": [],
+      "is_trainee": false,
+      "training_subjects": []
+    },
+    {
+      "id": 7,
+      "first_name": "Petra",
+      "last_name": "Lindner",
+      "abbreviation": "LIN",
+      "hours_per_week": 27,
+      "is_class_teacher": true,
+      "has_free_day": false,
+      "free_days": [],
+      "own_class_id": 7,
+      "own_class_name": "4a",
+      "created_at": "2026-12-25 23:50:08",
+      "allowed_subjects": [
+        {
+          "subject_id": 1,
+          "class_ids": [
+            7
+          ]
+        },
+        {
+          "subject_id": 2,
+          "class_ids": [
+            7
+          ]
+        },
+        {
+          "subject_id": 3,
+          "class_ids": [
+            7
+          ]
+        },
+        {
+          "subject_id": 4,
+          "class_ids": [
+            7,
+            8
+          ]
+        },
+        {
+          "subject_id": 5,
+          "class_ids": [
+            7
+          ]
+        }
+      ],
+      "forbidden_subject_ids": [],
+      "additional_duty_name": null,
+      "additional_duty_hours": 0,
+      "has_free_slots": false,
+      "free_slots": [],
+      "is_trainee": false,
+      "training_subjects": []
+    },
+    {
+      "id": 11,
+      "first_name": "Claudia",
+      "last_name": "Neumann",
+      "abbreviation": "NEU",
+      "hours_per_week": 16,
+      "is_class_teacher": false,
+      "has_free_day": true,
+      "free_days": [
+        5
+      ],
+      "own_class_id": null,
+      "created_at": "2026-12-25 23:50:08",
+      "allowed_subjects": [
+        {
+          "subject_id": 6,
+          "class_ids": []
+        },
+        {
+          "subject_id": 9,
+          "class_ids": []
+        }
+      ],
+      "forbidden_subject_ids": [
+        7
+      ],
+      "additional_duty_name": null,
+      "additional_duty_hours": 0,
+      "has_free_slots": false,
+      "free_slots": [],
+      "is_trainee": false,
+      "training_subjects": []
+    },
+    {
+      "id": 6,
+      "first_name": "Daniel",
+      "last_name": "Roth",
+      "abbreviation": "ROT",
+      "hours_per_week": 24,
+      "is_class_teacher": true,
+      "has_free_day": false,
+      "free_days": [],
+      "own_class_id": 6,
+      "own_class_name": "3b",
+      "created_at": "2026-12-25 23:50:08",
+      "allowed_subjects": [
+        {
+          "subject_id": 1,
+          "class_ids": [
+            6
+          ]
+        },
+        {
+          "subject_id": 2,
+          "class_ids": [
+            6
+          ]
+        },
+        {
+          "subject_id": 3,
+          "class_ids": [
+            6
+          ]
+        },
+        {
+          "subject_id": 5,
+          "class_ids": [
+            6
+          ]
+        },
+        {
+          "subject_id": 6,
+          "class_ids": [
+            6
+          ]
+        },
+        {
+          "subject_id": 11,
+          "class_ids": []
+        }
+      ],
+      "forbidden_subject_ids": [],
+      "additional_duty_name": null,
+      "additional_duty_hours": 0,
+      "has_free_slots": false,
+      "free_slots": [],
+      "is_trainee": false,
+      "training_subjects": []
+    },
+    {
+      "id": 12,
+      "first_name": "Nele",
+      "last_name": "Sommer",
+      "abbreviation": "SOM",
+      "hours_per_week": 14,
+      "is_class_teacher": false,
+      "has_free_day": false,
+      "free_days": [],
+      "own_class_id": null,
+      "created_at": "2026-12-25 23:50:08",
+      "allowed_subjects": [],
+      "forbidden_subject_ids": [],
+      "additional_duty_name": null,
+      "additional_duty_hours": 0,
+      "has_free_slots": false,
+      "free_slots": [],
+      "is_trainee": true,
+      "training_subjects": [
+        {
+          "subject_id": 2,
+          "mentor_teacher_id": 4,
+          "substitute_teacher_id": 4,
+          "independent_hours": 3,
+          "observation_hours": 2,
+          "guided_hours": 2,
+          "independent_class_ids": [
+            4
+          ],
+          "observation_teacher_ids": []
+        },
+        {
+          "subject_id": 3,
+          "mentor_teacher_id": 7,
+          "substitute_teacher_id": null,
+          "independent_hours": 3,
+          "observation_hours": 2,
+          "guided_hours": 2,
+          "independent_class_ids": [
+            4
+          ],
+          "observation_teacher_ids": []
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "first_name": "Markus",
+      "last_name": "Vogel",
+      "abbreviation": "VOG",
+      "hours_per_week": 28,
+      "is_class_teacher": true,
+      "has_free_day": false,
+      "free_days": [],
+      "own_class_id": 4,
+      "own_class_name": "2b",
+      "created_at": "2026-12-25 23:50:08",
+      "allowed_subjects": [
+        {
+          "subject_id": 1,
+          "class_ids": [
+            4
+          ]
+        },
+        {
+          "subject_id": 2,
+          "class_ids": [
+            4
+          ]
+        },
+        {
+          "subject_id": 3,
+          "class_ids": [
+            4
+          ]
+        },
+        {
+          "subject_id": 5,
+          "class_ids": [
+            4
+          ]
+        },
+        {
+          "subject_id": 9,
+          "class_ids": []
+        }
+      ],
+      "forbidden_subject_ids": [],
+      "additional_duty_name": null,
+      "additional_duty_hours": 0,
+      "has_free_slots": false,
+      "free_slots": [],
+      "is_trainee": false,
+      "training_subjects": []
+    },
+    {
+      "id": 9,
+      "first_name": "Miriam",
+      "last_name": "Winter",
+      "abbreviation": "WIN",
+      "hours_per_week": 22,
+      "is_class_teacher": false,
+      "has_free_day": false,
+      "free_days": [],
+      "own_class_id": null,
+      "created_at": "2026-12-25 23:50:08",
+      "allowed_subjects": [
+        {
+          "subject_id": 8,
+          "class_ids": []
+        }
+      ],
+      "forbidden_subject_ids": [
+        7,
+        9
+      ],
+      "additional_duty_name": null,
+      "additional_duty_hours": 0,
+      "has_free_slots": false,
+      "free_slots": [],
+      "is_trainee": false,
+      "training_subjects": []
+    }
+  ],
+  "entries": [
+    {
+      "class_id": 1,
+      "subject_id": 2,
+      "teacher_id": 1,
+      "day": 1,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 1,
+      "subject_id": 1,
+      "teacher_id": 1,
+      "day": 1,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 1,
+      "subject_id": 1,
+      "teacher_id": 1,
+      "day": 1,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 1,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 1,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 1,
+      "subject_id": 2,
+      "teacher_id": 1,
+      "day": 2,
+      "slot": 1,
+      "is_double_staffed": true,
+      "second_teacher_id": 8,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 1,
+      "subject_id": 1,
+      "teacher_id": 1,
+      "day": 2,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 1,
+      "subject_id": 10,
+      "teacher_id": 6,
+      "day": 2,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 1,
+      "subject_id": 1,
+      "teacher_id": 1,
+      "day": 2,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 1,
+      "subject_id": 3,
+      "teacher_id": 1,
+      "day": 2,
+      "slot": 4,
+      "is_double_staffed": true,
+      "second_teacher_id": 10,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 1,
+      "subject_id": 5,
+      "teacher_id": 1,
+      "day": 2,
+      "slot": 5,
+      "is_double_staffed": true,
+      "second_teacher_id": 2,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 1,
+      "subject_id": 6,
+      "teacher_id": 11,
+      "day": 3,
+      "slot": 2,
+      "is_double_staffed": true,
+      "second_teacher_id": 5,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 1,
+      "subject_id": 9,
+      "teacher_id": 11,
+      "day": 3,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 1,
+      "subject_id": 8,
+      "teacher_id": 9,
+      "day": 3,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 1,
+      "subject_id": 9,
+      "teacher_id": 11,
+      "day": 3,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 1,
+      "subject_id": 8,
+      "teacher_id": 9,
+      "day": 3,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 1,
+      "subject_id": 1,
+      "teacher_id": 1,
+      "day": 3,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 1,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 4,
+      "slot": 2,
+      "is_double_staffed": true,
+      "second_teacher_id": 8,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 1,
+      "subject_id": 5,
+      "teacher_id": 1,
+      "day": 4,
+      "slot": 3,
+      "is_double_staffed": true,
+      "second_teacher_id": 4,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 1,
+      "subject_id": 2,
+      "teacher_id": 1,
+      "day": 4,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 1,
+      "subject_id": 1,
+      "teacher_id": 1,
+      "day": 4,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 1,
+      "subject_id": 2,
+      "teacher_id": 1,
+      "day": 5,
+      "slot": 1,
+      "is_double_staffed": true,
+      "second_teacher_id": 7,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 1,
+      "subject_id": 2,
+      "teacher_id": 1,
+      "day": 5,
+      "slot": 2,
+      "is_double_staffed": true,
+      "second_teacher_id": 12,
+      "second_teacher_kind": "observation"
+    },
+    {
+      "class_id": 1,
+      "subject_id": 3,
+      "teacher_id": 1,
+      "day": 5,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 1,
+      "subject_id": 3,
+      "teacher_id": 1,
+      "day": 5,
+      "slot": 4,
+      "is_double_staffed": true,
+      "second_teacher_id": 2,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 1,
+      "subject_id": 1,
+      "teacher_id": 1,
+      "day": 5,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 2,
+      "teacher_id": 2,
+      "day": 1,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 2,
+      "teacher_id": 2,
+      "day": 1,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 3,
+      "teacher_id": 2,
+      "day": 1,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 1,
+      "teacher_id": 2,
+      "day": 1,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 1,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 5,
+      "teacher_id": 2,
+      "day": 2,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 10,
+      "teacher_id": 6,
+      "day": 2,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 1,
+      "teacher_id": 2,
+      "day": 2,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 9,
+      "teacher_id": 11,
+      "day": 2,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 8,
+      "teacher_id": 9,
+      "day": 2,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 6,
+      "teacher_id": 11,
+      "day": 2,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 9,
+      "teacher_id": 11,
+      "day": 3,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 8,
+      "teacher_id": 9,
+      "day": 3,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 1,
+      "teacher_id": 2,
+      "day": 3,
+      "slot": 2,
+      "is_double_staffed": true,
+      "second_teacher_id": 1,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 2,
+      "subject_id": 1,
+      "teacher_id": 2,
+      "day": 3,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 3,
+      "teacher_id": 2,
+      "day": 3,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 2,
+      "teacher_id": 2,
+      "day": 3,
+      "slot": 5,
+      "is_double_staffed": true,
+      "second_teacher_id": 3,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 2,
+      "subject_id": 5,
+      "teacher_id": 2,
+      "day": 4,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 1,
+      "teacher_id": 2,
+      "day": 4,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 1,
+      "teacher_id": 2,
+      "day": 4,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 2,
+      "teacher_id": 2,
+      "day": 4,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 3,
+      "teacher_id": 2,
+      "day": 5,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 1,
+      "teacher_id": 2,
+      "day": 5,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 2,
+      "teacher_id": 2,
+      "day": 5,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 2,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 5,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 3,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 1,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 3,
+      "subject_id": 1,
+      "teacher_id": 3,
+      "day": 1,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 3,
+      "subject_id": 2,
+      "teacher_id": 3,
+      "day": 1,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 3,
+      "subject_id": 3,
+      "teacher_id": 3,
+      "day": 1,
+      "slot": 4,
+      "is_double_staffed": true,
+      "second_teacher_id": 12,
+      "second_teacher_kind": "observation"
+    },
+    {
+      "class_id": 3,
+      "subject_id": 9,
+      "teacher_id": 2,
+      "day": 1,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 3,
+      "subject_id": 8,
+      "teacher_id": 9,
+      "day": 1,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 3,
+      "subject_id": 9,
+      "teacher_id": 2,
+      "day": 2,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 3,
+      "subject_id": 8,
+      "teacher_id": 9,
+      "day": 2,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 3,
+      "subject_id": 1,
+      "teacher_id": 3,
+      "day": 2,
+      "slot": 2,
+      "is_double_staffed": true,
+      "second_teacher_id": 10,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 3,
+      "subject_id": 1,
+      "teacher_id": 3,
+      "day": 2,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 3,
+      "subject_id": 2,
+      "teacher_id": 3,
+      "day": 2,
+      "slot": 4,
+      "is_double_staffed": true,
+      "second_teacher_id": 2,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 3,
+      "subject_id": 5,
+      "teacher_id": 3,
+      "day": 2,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 3,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 3,
+      "slot": 1,
+      "is_double_staffed": true,
+      "second_teacher_id": 5,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 3,
+      "subject_id": 2,
+      "teacher_id": 3,
+      "day": 3,
+      "slot": 2,
+      "is_double_staffed": true,
+      "second_teacher_id": 6,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 3,
+      "subject_id": 6,
+      "teacher_id": 3,
+      "day": 3,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 3,
+      "subject_id": 1,
+      "teacher_id": 3,
+      "day": 3,
+      "slot": 4,
+      "is_double_staffed": true,
+      "second_teacher_id": 1,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 3,
+      "subject_id": 1,
+      "teacher_id": 3,
+      "day": 4,
+      "slot": 2,
+      "is_double_staffed": true,
+      "second_teacher_id": 1,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 3,
+      "subject_id": 1,
+      "teacher_id": 3,
+      "day": 4,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 3,
+      "subject_id": 2,
+      "teacher_id": 3,
+      "day": 4,
+      "slot": 4,
+      "is_double_staffed": true,
+      "second_teacher_id": 6,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 3,
+      "subject_id": 3,
+      "teacher_id": 3,
+      "day": 4,
+      "slot": 5,
+      "is_double_staffed": true,
+      "second_teacher_id": 4,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 3,
+      "subject_id": 3,
+      "teacher_id": 3,
+      "day": 5,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 3,
+      "subject_id": 1,
+      "teacher_id": 3,
+      "day": 5,
+      "slot": 3,
+      "is_double_staffed": true,
+      "second_teacher_id": 10,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 3,
+      "subject_id": 2,
+      "teacher_id": 3,
+      "day": 5,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 3,
+      "subject_id": 5,
+      "teacher_id": 3,
+      "day": 5,
+      "slot": 5,
+      "is_double_staffed": true,
+      "second_teacher_id": 2,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 4,
+      "subject_id": 1,
+      "teacher_id": 4,
+      "day": 1,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 4,
+      "subject_id": 1,
+      "teacher_id": 4,
+      "day": 1,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 4,
+      "subject_id": 5,
+      "teacher_id": 4,
+      "day": 1,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 4,
+      "subject_id": 9,
+      "teacher_id": 4,
+      "day": 1,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 4,
+      "subject_id": 8,
+      "teacher_id": 9,
+      "day": 1,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 4,
+      "subject_id": 2,
+      "teacher_id": 12,
+      "day": 1,
+      "slot": 5,
+      "is_double_staffed": true,
+      "second_teacher_id": 4,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 4,
+      "subject_id": 6,
+      "teacher_id": 11,
+      "day": 2,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 4,
+      "subject_id": 2,
+      "teacher_id": 12,
+      "day": 2,
+      "slot": 3,
+      "is_double_staffed": true,
+      "second_teacher_id": 10,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 4,
+      "subject_id": 2,
+      "teacher_id": 4,
+      "day": 2,
+      "slot": 4,
+      "is_double_staffed": true,
+      "second_teacher_id": 12,
+      "second_teacher_kind": "guided"
+    },
+    {
+      "class_id": 4,
+      "subject_id": 1,
+      "teacher_id": 4,
+      "day": 2,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 4,
+      "subject_id": 3,
+      "teacher_id": 12,
+      "day": 3,
+      "slot": 1,
+      "is_double_staffed": true,
+      "second_teacher_id": 4,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 4,
+      "subject_id": 3,
+      "teacher_id": 12,
+      "day": 3,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 4,
+      "subject_id": 2,
+      "teacher_id": 4,
+      "day": 3,
+      "slot": 3,
+      "is_double_staffed": true,
+      "second_teacher_id": 12,
+      "second_teacher_kind": "guided"
+    },
+    {
+      "class_id": 4,
+      "subject_id": 1,
+      "teacher_id": 4,
+      "day": 3,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 4,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 3,
+      "slot": 5,
+      "is_double_staffed": true,
+      "second_teacher_id": 6,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 4,
+      "subject_id": 9,
+      "teacher_id": 4,
+      "day": 4,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 4,
+      "subject_id": 8,
+      "teacher_id": 9,
+      "day": 4,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 4,
+      "subject_id": 1,
+      "teacher_id": 4,
+      "day": 4,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 4,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 4,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 4,
+      "subject_id": 3,
+      "teacher_id": 12,
+      "day": 4,
+      "slot": 4,
+      "is_double_staffed": true,
+      "second_teacher_id": 7,
+      "second_teacher_kind": "mentored"
+    },
+    {
+      "class_id": 4,
+      "subject_id": 5,
+      "teacher_id": 4,
+      "day": 5,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 4,
+      "subject_id": 2,
+      "teacher_id": 12,
+      "day": 5,
+      "slot": 3,
+      "is_double_staffed": true,
+      "second_teacher_id": 4,
+      "second_teacher_kind": "mentored"
+    },
+    {
+      "class_id": 4,
+      "subject_id": 1,
+      "teacher_id": 4,
+      "day": 5,
+      "slot": 4,
+      "is_double_staffed": true,
+      "second_teacher_id": 9,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 4,
+      "subject_id": 1,
+      "teacher_id": 4,
+      "day": 5,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 2,
+      "teacher_id": 5,
+      "day": 1,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 2,
+      "teacher_id": 5,
+      "day": 1,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 3,
+      "teacher_id": 5,
+      "day": 1,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 1,
+      "teacher_id": 5,
+      "day": 1,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 4,
+      "teacher_id": 5,
+      "day": 1,
+      "slot": 5,
+      "is_double_staffed": true,
+      "second_teacher_id": 1,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 5,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 1,
+      "slot": 6,
+      "is_double_staffed": true,
+      "second_teacher_id": 5,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 5,
+      "subject_id": 3,
+      "teacher_id": 5,
+      "day": 2,
+      "slot": 2,
+      "is_double_staffed": true,
+      "second_teacher_id": 12,
+      "second_teacher_kind": "observation"
+    },
+    {
+      "class_id": 5,
+      "subject_id": 9,
+      "teacher_id": 4,
+      "day": 2,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 8,
+      "teacher_id": 9,
+      "day": 2,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 2,
+      "teacher_id": 5,
+      "day": 2,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 1,
+      "teacher_id": 5,
+      "day": 2,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 1,
+      "teacher_id": 5,
+      "day": 2,
+      "slot": 6,
+      "is_double_staffed": true,
+      "second_teacher_id": 2,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 5,
+      "subject_id": 9,
+      "teacher_id": 4,
+      "day": 3,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 8,
+      "teacher_id": 9,
+      "day": 3,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 3,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 3,
+      "teacher_id": 5,
+      "day": 3,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 1,
+      "teacher_id": 5,
+      "day": 3,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 6,
+      "teacher_id": 11,
+      "day": 3,
+      "slot": 6,
+      "is_double_staffed": true,
+      "second_teacher_id": 1,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 5,
+      "subject_id": 1,
+      "teacher_id": 5,
+      "day": 4,
+      "slot": 1,
+      "is_double_staffed": true,
+      "second_teacher_id": 11,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 5,
+      "subject_id": 2,
+      "teacher_id": 5,
+      "day": 4,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 2,
+      "teacher_id": 5,
+      "day": 4,
+      "slot": 3,
+      "is_double_staffed": true,
+      "second_teacher_id": 12,
+      "second_teacher_kind": "observation"
+    },
+    {
+      "class_id": 5,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 4,
+      "slot": 4,
+      "is_double_staffed": true,
+      "second_teacher_id": 4,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 5,
+      "subject_id": 6,
+      "teacher_id": 11,
+      "day": 4,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 11,
+      "teacher_id": 6,
+      "day": 5,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 1,
+      "teacher_id": 5,
+      "day": 5,
+      "slot": 2,
+      "is_double_staffed": true,
+      "second_teacher_id": 10,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 5,
+      "subject_id": 3,
+      "teacher_id": 5,
+      "day": 5,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 4,
+      "teacher_id": 5,
+      "day": 5,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 5,
+      "teacher_id": 5,
+      "day": 5,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 5,
+      "subject_id": 5,
+      "teacher_id": 5,
+      "day": 5,
+      "slot": 6,
+      "is_double_staffed": true,
+      "second_teacher_id": 7,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 6,
+      "subject_id": 1,
+      "teacher_id": 6,
+      "day": 1,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 1,
+      "teacher_id": 6,
+      "day": 1,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 3,
+      "teacher_id": 6,
+      "day": 1,
+      "slot": 3,
+      "is_double_staffed": true,
+      "second_teacher_id": 8,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 6,
+      "subject_id": 5,
+      "teacher_id": 6,
+      "day": 1,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 5,
+      "teacher_id": 6,
+      "day": 1,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 2,
+      "teacher_id": 6,
+      "day": 1,
+      "slot": 6,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 6,
+      "teacher_id": 6,
+      "day": 2,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 4,
+      "teacher_id": 5,
+      "day": 2,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 2,
+      "teacher_id": 6,
+      "day": 2,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 1,
+      "teacher_id": 6,
+      "day": 2,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 1,
+      "teacher_id": 6,
+      "day": 2,
+      "slot": 6,
+      "is_double_staffed": true,
+      "second_teacher_id": 10,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 6,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 3,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 2,
+      "teacher_id": 6,
+      "day": 3,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 3,
+      "teacher_id": 6,
+      "day": 3,
+      "slot": 4,
+      "is_double_staffed": true,
+      "second_teacher_id": 8,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 6,
+      "subject_id": 9,
+      "teacher_id": 4,
+      "day": 3,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 8,
+      "teacher_id": 9,
+      "day": 3,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 9,
+      "teacher_id": 4,
+      "day": 3,
+      "slot": 6,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 8,
+      "teacher_id": 9,
+      "day": 3,
+      "slot": 6,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 3,
+      "teacher_id": 6,
+      "day": 4,
+      "slot": 1,
+      "is_double_staffed": true,
+      "second_teacher_id": 2,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 6,
+      "subject_id": 1,
+      "teacher_id": 6,
+      "day": 4,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 6,
+      "teacher_id": 6,
+      "day": 4,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 4,
+      "teacher_id": 5,
+      "day": 4,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 4,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 11,
+      "teacher_id": 6,
+      "day": 5,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 3,
+      "teacher_id": 6,
+      "day": 5,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 1,
+      "teacher_id": 6,
+      "day": 5,
+      "slot": 3,
+      "is_double_staffed": true,
+      "second_teacher_id": 9,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 6,
+      "subject_id": 2,
+      "teacher_id": 6,
+      "day": 5,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 6,
+      "subject_id": 2,
+      "teacher_id": 6,
+      "day": 5,
+      "slot": 5,
+      "is_double_staffed": true,
+      "second_teacher_id": 7,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 6,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 5,
+      "slot": 6,
+      "is_double_staffed": true,
+      "second_teacher_id": 4,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 7,
+      "subject_id": 5,
+      "teacher_id": 7,
+      "day": 1,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 5,
+      "teacher_id": 7,
+      "day": 1,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 1,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 2,
+      "teacher_id": 7,
+      "day": 1,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 1,
+      "teacher_id": 7,
+      "day": 1,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 4,
+      "teacher_id": 7,
+      "day": 1,
+      "slot": 6,
+      "is_double_staffed": true,
+      "second_teacher_id": 9,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 7,
+      "subject_id": 9,
+      "teacher_id": 4,
+      "day": 2,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 8,
+      "teacher_id": 9,
+      "day": 2,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 6,
+      "teacher_id": 11,
+      "day": 2,
+      "slot": 3,
+      "is_double_staffed": true,
+      "second_teacher_id": 7,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 7,
+      "subject_id": 1,
+      "teacher_id": 7,
+      "day": 2,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 1,
+      "teacher_id": 7,
+      "day": 2,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 3,
+      "teacher_id": 7,
+      "day": 2,
+      "slot": 6,
+      "is_double_staffed": true,
+      "second_teacher_id": 4,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 7,
+      "subject_id": 1,
+      "teacher_id": 7,
+      "day": 3,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 4,
+      "teacher_id": 7,
+      "day": 3,
+      "slot": 3,
+      "is_double_staffed": true,
+      "second_teacher_id": 5,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 7,
+      "subject_id": 3,
+      "teacher_id": 7,
+      "day": 3,
+      "slot": 4,
+      "is_double_staffed": true,
+      "second_teacher_id": 12,
+      "second_teacher_kind": "guided"
+    },
+    {
+      "class_id": 7,
+      "subject_id": 2,
+      "teacher_id": 7,
+      "day": 3,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 2,
+      "teacher_id": 7,
+      "day": 3,
+      "slot": 6,
+      "is_double_staffed": true,
+      "second_teacher_id": 2,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 7,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 4,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 3,
+      "teacher_id": 7,
+      "day": 4,
+      "slot": 2,
+      "is_double_staffed": true,
+      "second_teacher_id": 12,
+      "second_teacher_kind": "guided"
+    },
+    {
+      "class_id": 7,
+      "subject_id": 1,
+      "teacher_id": 7,
+      "day": 4,
+      "slot": 3,
+      "is_double_staffed": true,
+      "second_teacher_id": 8,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 7,
+      "subject_id": 6,
+      "teacher_id": 11,
+      "day": 4,
+      "slot": 4,
+      "is_double_staffed": true,
+      "second_teacher_id": 9,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 7,
+      "subject_id": 2,
+      "teacher_id": 7,
+      "day": 4,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 9,
+      "teacher_id": 4,
+      "day": 5,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 8,
+      "teacher_id": 9,
+      "day": 5,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 1,
+      "teacher_id": 7,
+      "day": 5,
+      "slot": 2,
+      "is_double_staffed": true,
+      "second_teacher_id": 9,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 7,
+      "subject_id": 3,
+      "teacher_id": 7,
+      "day": 5,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 2,
+      "teacher_id": 7,
+      "day": 5,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 5,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 7,
+      "subject_id": 12,
+      "teacher_id": 8,
+      "day": 5,
+      "slot": 6,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 1,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 4,
+      "teacher_id": 7,
+      "day": 1,
+      "slot": 3,
+      "is_double_staffed": true,
+      "second_teacher_id": 9,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 8,
+      "subject_id": 3,
+      "teacher_id": 8,
+      "day": 1,
+      "slot": 4,
+      "is_double_staffed": true,
+      "second_teacher_id": 1,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 8,
+      "subject_id": 1,
+      "teacher_id": 8,
+      "day": 1,
+      "slot": 5,
+      "is_double_staffed": true,
+      "second_teacher_id": 3,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 8,
+      "subject_id": 2,
+      "teacher_id": 8,
+      "day": 1,
+      "slot": 6,
+      "is_double_staffed": true,
+      "second_teacher_id": 4,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 8,
+      "subject_id": 6,
+      "teacher_id": 11,
+      "day": 2,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 3,
+      "teacher_id": 8,
+      "day": 2,
+      "slot": 2,
+      "is_double_staffed": true,
+      "second_teacher_id": 7,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 8,
+      "subject_id": 1,
+      "teacher_id": 8,
+      "day": 2,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 1,
+      "teacher_id": 8,
+      "day": 2,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 2,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 1,
+      "teacher_id": 8,
+      "day": 3,
+      "slot": 1,
+      "is_double_staffed": true,
+      "second_teacher_id": 2,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 8,
+      "subject_id": 2,
+      "teacher_id": 8,
+      "day": 3,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 3,
+      "teacher_id": 8,
+      "day": 3,
+      "slot": 3,
+      "is_double_staffed": true,
+      "second_teacher_id": 1,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 8,
+      "subject_id": 7,
+      "teacher_id": 10,
+      "day": 3,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 6,
+      "teacher_id": 11,
+      "day": 3,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 4,
+      "teacher_id": 7,
+      "day": 4,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 9,
+      "teacher_id": 11,
+      "day": 4,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 8,
+      "teacher_id": 9,
+      "day": 4,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 9,
+      "teacher_id": 11,
+      "day": 4,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 8,
+      "teacher_id": 9,
+      "day": 4,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 3,
+      "teacher_id": 8,
+      "day": 4,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 2,
+      "teacher_id": 8,
+      "day": 4,
+      "slot": 5,
+      "is_double_staffed": true,
+      "second_teacher_id": 5,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 8,
+      "subject_id": 2,
+      "teacher_id": 8,
+      "day": 4,
+      "slot": 6,
+      "is_double_staffed": true,
+      "second_teacher_id": 2,
+      "second_teacher_kind": "normal"
+    },
+    {
+      "class_id": 8,
+      "subject_id": 5,
+      "teacher_id": 8,
+      "day": 5,
+      "slot": 1,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 5,
+      "teacher_id": 8,
+      "day": 5,
+      "slot": 2,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 2,
+      "teacher_id": 8,
+      "day": 5,
+      "slot": 3,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 1,
+      "teacher_id": 8,
+      "day": 5,
+      "slot": 4,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 1,
+      "teacher_id": 8,
+      "day": 5,
+      "slot": 5,
+      "is_double_staffed": false
+    },
+    {
+      "class_id": 8,
+      "subject_id": 12,
+      "teacher_id": 8,
+      "day": 5,
+      "slot": 6,
+      "is_double_staffed": false
+    }
+  ]
+}

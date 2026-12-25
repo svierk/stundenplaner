@@ -1,0 +1,218 @@
+/**
+ * A plain look for schools: the default theme of VitePress in the blue of the app, with flat
+ * surfaces and thin borders. No gradients, glows or animations.
+ */
+:root {
+  --vp-c-brand-1: #1d4ed8;
+  --vp-c-brand-2: #1e40af;
+  --vp-c-brand-3: #2563eb;
+  --vp-c-brand-soft: rgba(37, 99, 235, 0.1);
+  --vp-home-hero-name-color: var(--vp-c-brand-1);
+}
+
+/* Dark mode uses a lighter blue for sufficient contrast. */
+.dark {
+  --vp-c-brand-1: #60a5fa;
+  --vp-c-brand-2: #93c5fd;
+  --vp-c-brand-3: #2563eb;
+  --vp-c-brand-soft: rgba(59, 130, 246, 0.16);
+}
+
+/* --- Landing page --- */
+
+/* The headline says what the app does; the default size is made for a short slogan. */
+.VPHero .heading .name,
+.VPHero .heading .text {
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+/* The name is a label above the headline */
+.VPHero .heading .name {
+  display: block;
+  padding-bottom: 12px;
+  font-size: 20px;
+}
+
+.VPHero .tagline {
+  padding-top: 20px;
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.VPHero .actions {
+  padding-top: 32px;
+}
+
+.VPHero .actions .VPButton {
+  border-radius: 6px;
+}
+
+/* The default theme expects a round logo. This is a wide screenshot. */
+.VPHero .image {
+  margin: 0 0 2rem;
+}
+
+.VPHero .image-bg {
+  display: none;
+}
+
+.VPHero .image-container {
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  margin: 0 auto;
+  transform: none;
+}
+
+@media (min-width: 960px) {
+  .VPHome .VPHero {
+    padding-top: calc(var(--vp-nav-height) + 80px);
+    padding-bottom: 80px;
+  }
+
+  .VPHero .container {
+    gap: 64px;
+    align-items: center;
+  }
+
+  .VPHero .main {
+    flex: 1 1 0;
+    width: auto;
+  }
+
+  .VPHero .heading .text {
+    font-size: 40px;
+    line-height: 1.25;
+  }
+
+  .VPHero .image {
+    flex: 0 0 52%;
+    margin: 0;
+    min-height: 0;
+  }
+
+  .VPHero .image-container {
+    max-width: none;
+  }
+}
+
+.VPHome .VPFeatures .VPFeature {
+  border-color: var(--vp-c-divider);
+  border-radius: 6px;
+  background: var(--vp-c-bg);
+}
+
+.VPHome .VPFeatures .VPFeature.link:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+/* On tablets the menu is too wide next to the search field with its shortcut. */
+@media (min-width: 768px) and (max-width: 959px) {
+  .VPNavBarSearch .DocSearch-Button-Keys {
+    display: none;
+  }
+}
+
+/* --- Documentation pages --- */
+
+/* Screenshots open larger (components/ImageZoom.vue). */
+.vp-doc img {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 6px;
+}
+
+.vp-doc img.image-zoomable {
+  cursor: zoom-in;
+}
+
+.vp-doc img.image-zoomable:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+html.image-zoom-open {
+  overflow: hidden;
+}
+
+/* Screenshots of whole forms are tall, so they are narrower than the text. */
+.vp-doc img.form {
+  max-width: min(100%, 440px);
+  margin: 24px auto;
+}
+
+.vp-doc .app-window {
+  margin: 24px 0;
+}
+
+/* The video on the landing page with its heading and the sentence below */
+.vp-doc .app-window.teaser {
+  max-width: 860px;
+  margin: 24px auto;
+}
+
+.VPHome .vp-doc h2,
+.VPHome .vp-doc p {
+  text-align: center;
+}
+
+/**
+ * Tables fill the content width. Wider ones scroll inside .table-scroll (added
+ * by the markdown hook in config.mts) instead of widening the page.
+ */
+.vp-doc .table-scroll {
+  margin: 20px 0;
+  overflow-x: auto;
+}
+
+.vp-doc .table-scroll:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+.vp-doc table {
+  display: table;
+  width: 100%;
+  margin: 0;
+}
+
+.vp-doc tr:nth-child(2n) {
+  background: transparent;
+}
+
+/**
+ * How strictly the app follows a setting, below the heading of the setting. The levels are
+ * the same as in the help of the app (src/components/help/setting-help.ts).
+ */
+.vp-doc .strictness {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.vp-doc .strictness.always {
+  background: var(--vp-c-green-soft);
+  color: var(--vp-c-green-1);
+}
+
+.vp-doc .strictness.rule {
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+
+.vp-doc .strictness.wish {
+  background: var(--vp-c-yellow-soft);
+  color: var(--vp-c-yellow-1);
+}
+
+.vp-doc .strictness.none {
+  background: var(--vp-c-default-soft);
+  color: var(--vp-c-text-2);
+}

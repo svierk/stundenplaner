@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { HelpButton } from "@/components/help/help-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -182,7 +183,9 @@ export function SubjectForm({
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Fachname</Label>
+              <div className="flex min-h-4 items-center">
+                <Label>Fachname</Label>
+              </div>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -190,7 +193,10 @@ export function SubjectForm({
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Kategorie</Label>
+              <div className="flex items-center gap-1.5">
+                <Label>Kategorie</Label>
+                <HelpButton setting="subjectCategory" />
+              </div>
               <Select value={category} onValueChange={(v) => setCategory(v as SubjectCategory)}>
                 <SelectTrigger>
                   <SelectValue />
@@ -207,7 +213,10 @@ export function SubjectForm({
           </div>
 
           <div className="space-y-2">
-            <Label>Klassenstufen & Wochenstunden</Label>
+            <div className="flex items-center gap-1.5">
+              <Label>Klassenstufen & Wochenstunden</Label>
+              <HelpButton setting="subjectHours" />
+            </div>
             <div className="rounded-md border border-gray-200 overflow-hidden">
               <table className="w-full text-sm">
                 <thead>
@@ -216,7 +225,12 @@ export function SubjectForm({
                     <th className="text-left p-2 font-medium">Klasse</th>
                     <th className="text-left p-2 font-medium">Std/Woche</th>
                     <th className="text-left p-2 font-medium">Kategorie</th>
-                    <th className="text-left p-2 font-medium">Doppelstunde bevorzugt</th>
+                    <th className="text-left p-2 font-medium">
+                      <span className="flex items-center gap-1.5">
+                        Doppelstunde bevorzugt
+                        <HelpButton setting="subjectPreferDouble" />
+                      </span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -285,7 +299,10 @@ export function SubjectForm({
           </div>
 
           <div className="space-y-2">
-            <Label>Erlaubte Wochentage</Label>
+            <div className="flex items-center gap-1.5">
+              <Label>Erlaubte Wochentage</Label>
+              <HelpButton setting="subjectDays" />
+            </div>
             <div className="flex gap-2 flex-wrap">
               {WEEKDAYS.map((wd) => (
                 <label
@@ -303,12 +320,15 @@ export function SubjectForm({
           </div>
 
           <div className="space-y-2">
-            <Label>
-              Erlaubte Unterrichtsstunden{" "}
-              <span className="text-muted-foreground font-normal">
-                (leer = alle Stunden erlaubt)
-              </span>
-            </Label>
+            <div className="flex items-center gap-1.5">
+              <Label>
+                Erlaubte Unterrichtsstunden{" "}
+                <span className="text-muted-foreground font-normal">
+                  (leer = alle Stunden erlaubt)
+                </span>
+              </Label>
+              <HelpButton setting="subjectSlots" />
+            </div>
             <div className="flex gap-2 flex-wrap">
               {Array.from({ length: MAX_SLOTS_PER_DAY }, (_, i) => i + 1).map((slot) => (
                 <label key={slot} className="flex items-center gap-1.5 cursor-pointer select-none">
@@ -325,34 +345,46 @@ export function SubjectForm({
           <div className="space-y-2">
             <Label>Einschränkungen</Label>
             <div className="grid grid-cols-2 gap-2">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <Checkbox
-                  checked={noDoublePeriods}
-                  onCheckedChange={(v) => setNoDoublePeriods(!!v)}
-                />
-                <span className="text-sm">Keine Doppelstunden</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <Checkbox
-                  checked={noDoubleStaffing}
-                  onCheckedChange={(v) => setNoDoubleStaffing(!!v)}
-                />
-                <span className="text-sm">Doppelbesetzung nur nachrangig</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <Checkbox
-                  checked={noRepeatPerDay}
-                  onCheckedChange={(v) => setNoRepeatPerDay(!!v)}
-                />
-                <span className="text-sm">Nicht mehrfach am gleichen Tag</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <Checkbox
-                  checked={mustBeBoundary}
-                  onCheckedChange={(v) => setMustBeBoundary(!!v)}
-                />
-                <span className="text-sm">Muss Randstunde sein</span>
-              </label>
+              <div className="flex items-center gap-1.5">
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <Checkbox
+                    checked={noDoublePeriods}
+                    onCheckedChange={(v) => setNoDoublePeriods(!!v)}
+                  />
+                  <span className="text-sm">Keine Doppelstunden</span>
+                </label>
+                <HelpButton setting="subjectNoDoublePeriods" />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <Checkbox
+                    checked={noDoubleStaffing}
+                    onCheckedChange={(v) => setNoDoubleStaffing(!!v)}
+                  />
+                  <span className="text-sm">Doppelbesetzung nur nachrangig</span>
+                </label>
+                <HelpButton setting="subjectSecondaryDoubleStaffing" />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <Checkbox
+                    checked={noRepeatPerDay}
+                    onCheckedChange={(v) => setNoRepeatPerDay(!!v)}
+                  />
+                  <span className="text-sm">Nicht mehrfach am gleichen Tag</span>
+                </label>
+                <HelpButton setting="subjectNoRepeat" />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <Checkbox
+                    checked={mustBeBoundary}
+                    onCheckedChange={(v) => setMustBeBoundary(!!v)}
+                  />
+                  <span className="text-sm">Muss Randstunde sein</span>
+                </label>
+                <HelpButton setting="subjectBoundary" />
+              </div>
             </div>
           </div>
 
@@ -369,6 +401,7 @@ export function SubjectForm({
               <Label htmlFor="noParallelClasses">
                 Kein Parallelunterricht (klassenübergreifend)
               </Label>
+              <HelpButton setting="subjectNoParallel" />
             </div>
 
             {noParallelClasses && otherSubjects.length > 0 && (
@@ -396,12 +429,15 @@ export function SubjectForm({
 
           {/* ── Klassenausschlüsse ────────────────────────────────────────── */}
           <div className="space-y-1.5">
-            <Label>
-              Findet nicht statt in{" "}
-              <span className="text-muted-foreground font-normal">
-                (leer = gilt für alle Klassen der konfigurierten Stufen)
-              </span>
-            </Label>
+            <div className="flex items-center gap-1.5">
+              <Label>
+                Findet nicht statt in{" "}
+                <span className="text-muted-foreground font-normal">
+                  (leer = gilt für alle Klassen der konfigurierten Stufen)
+                </span>
+              </Label>
+              <HelpButton setting="subjectExcludedClasses" />
+            </div>
             {allClasses.length === 0 ? (
               <p className="text-xs text-muted-foreground pl-1">Noch keine Klassen angelegt.</p>
             ) : (
@@ -428,12 +464,15 @@ export function SubjectForm({
 
             {/* Option A – klassenübergreifend, selbe Lehrkraft (Fall 2 & 3) */}
             <div className="space-y-1.5">
-              <Label className="text-sm">
-                Wird für folgende Klassen gleichzeitig von derselben Lehrkraft unterrichtet{" "}
-                <span className="text-muted-foreground font-normal">
-                  (leer = kein gemeinsamer Unterricht)
-                </span>
-              </Label>
+              <div className="flex items-center gap-1.5">
+                <Label className="text-sm">
+                  Wird für folgende Klassen gleichzeitig von derselben Lehrkraft unterrichtet{" "}
+                  <span className="text-muted-foreground font-normal">
+                    (leer = kein gemeinsamer Unterricht)
+                  </span>
+                </Label>
+                <HelpButton setting="subjectCoupledClasses" />
+              </div>
               {allClasses.length === 0 ? (
                 <p className="text-xs text-muted-foreground pl-1">Noch keine Klassen angelegt.</p>
               ) : (
@@ -456,12 +495,15 @@ export function SubjectForm({
 
             {/* Option B – parallele Partnerfächer pro Klasse (Fall 1 & 3) */}
             <div className="space-y-1.5">
-              <Label className="text-sm">
-                Findet parallel zu folgenden Fächern statt (pro Klasse, eigene Lehrkraft){" "}
-                <span className="text-muted-foreground font-normal">
-                  (Pflichtbedingung, Mehrfachauswahl möglich)
-                </span>
-              </Label>
+              <div className="flex items-center gap-1.5">
+                <Label className="text-sm">
+                  Findet parallel zu folgenden Fächern statt (pro Klasse, eigene Lehrkraft){" "}
+                  <span className="text-muted-foreground font-normal">
+                    (Pflichtbedingung, Mehrfachauswahl möglich)
+                  </span>
+                </Label>
+                <HelpButton setting="subjectPartners" />
+              </div>
               {otherSubjects.length === 0 ? (
                 <p className="text-xs text-muted-foreground pl-1">
                   Noch keine anderen Fächer vorhanden.
