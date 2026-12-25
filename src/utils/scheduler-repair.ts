@@ -57,7 +57,7 @@ export class Repair {
   // A coupled lesson needs all classes at once. Placing it only for the leading class would
   // silently drop it for the others.
   private canRepair(assignment: Assignment): boolean {
-    return assignment.remaining > 0 && !isCoupled(assignment.subject);
+    return assignment.remaining > 0 && !isCoupled(assignment.subject, assignment.cls.id);
   }
 
   private describe(assignment: Assignment): MissingHour {
@@ -185,7 +185,8 @@ export class Repair {
     const { entries } = this.state;
     for (let index = 0; index < entries.length; index++) {
       const { teacher_id, subject_id, class_id, day, slot } = entries[index];
-      if (teacher_id !== teacher.id || isCoupled(this.state.getSubject(subject_id)!)) continue;
+      if (teacher_id !== teacher.id || isCoupled(this.state.getSubject(subject_id)!, class_id))
+        continue;
       const next = shuffle(this.state.teachers).find(
         (t) =>
           t.id !== teacher.id &&

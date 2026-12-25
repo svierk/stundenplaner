@@ -1,4 +1,5 @@
 import type { Subject, TimetableEntry } from "@/types";
+import { isCoupled } from "./scheduler-rules";
 
 /** Whether two lessons of a class can swap places without breaking a rule of their subjects. */
 export function isValidSwap(
@@ -23,7 +24,7 @@ function canTakePlace(
   if (subject.allowed_days.length > 0 && !subject.allowed_days.includes(day)) return false;
   if (subject.allowed_slots.length > 0 && !subject.allowed_slots.includes(slot)) return false;
   // One class cannot be separated from the others of a coupled group
-  if (subject.coupled_class_ids.length > 0) return false;
+  if (isCoupled(subject, entry.class_id)) return false;
 
   const simultaneous = entries.filter(
     (e) => e.day === day && e.slot === slot && e.id !== target.id,

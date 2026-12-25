@@ -52,21 +52,23 @@ export class AssignmentList {
     );
   }
 
-  /** Open hours that are responsible for placing themselves and were not placed. */
-  getUnplaced(): Assignment[] {
-    return this.items.filter(
-      (a) => a.remaining > 0 && !this.isFollower(a) && !this.isDrivenByPartner(a.subject),
-    );
+  /** Classes that attend the lessons of the group together with `cls` and still need hours. */
+  getFollowers(subject: Subject, cls: SchoolClass): SchoolClass[] {
+    if (!isCoupled(subject, cls.id)) return [];
+    return this.state
+      .getCoupledClasses(subject)
+      .filter((c) => c.id !== cls.id && this.getOpen(c.id, subject.id).length > 0);
   }
 
-  // Of two partner subjects the one with the lower ID takes the other one along, unless only
-  // the other one is coupled: the whole group has to be placed in one go.
-  private isDrivenByPartner(subject: Subject): boolean {
-    if (subject.parallel_partner_subject_ids.length === 0) return false;
-    const driver = this.state.subjects.find(
-      (s) => s.id < subject.id && s.parallel_partner_subject_ids.includes(subject.id),
-    );
-    return !!driver && (isCoupled(driver) || !isCoupled(subject));
+  /** Hours that were not placed. A lesson missing for a whole group only counts once. */
+  getUnplaced(): Assignment[] {
+    const open = this.items.filter((a) => a.remaining > 0);
+    const leaders = open.filter((a) => !this.isFollower(a));
+    const isCovered = ({ subject, remaining }: Assignment) =>
+      leaders
+        .filter((l) => l.subject.id === subject.id && isCoupled(subject, l.cls.id))
+        .reduce((sum, l) => sum + l.remaining, 0) >= remaining;
+    return open.filter((a) => !this.isFollower(a) || !isCovered(a));
   }
 
   /**
@@ -122,14 +124,17 @@ export class AssignmentList {
   }
 
   // One teacher teaches a coupled subject to all classes at once and spends one hour on it.
-  // The hours are therefore taken from a single class, which then leads the group.
+  // The hours are therefore taken from a single class, which then leads the group. Classes
+  // outside of the group have their own lessons.
   private getTrainingClassIds(subject: Subject, config: TrainingSubjectConfig): number[] {
     const chosen = [...config.independent_class_ids].sort((a, b) => a - b);
-    if (!isCoupled(subject)) return chosen;
     const group = subject.coupled_class_ids
       .filter((id) => !subject.excluded_class_ids.includes(id))
       .sort((a, b) => a - b);
-    return [...chosen.filter((id) => group.includes(id)), ...group].slice(0, 1);
+    const own = chosen.filter((id) => !isCoupled(subject, id));
+    const leaders = chosen.filter((id) => group.includes(id));
+    if (own.length > 0 && leaders.length === 0) return own;
+    return [...[...leaders, ...group].slice(0, 1), ...own];
   }
 
   /** The most restricted lessons come first, before others take their only possible slots. */
@@ -144,22 +149,23 @@ export class AssignmentList {
       const isDesignated =
         fixedTeacherId !== undefined ||
         teachers.some((t) => isDesignatedForClass(t, subject.id, cls.id));
+      const isGroup = isCoupled(subject, cls.id);
       const slotCount = subject.allowed_slots.length || 99; // 99: no restriction
       return [
         // AGs with an exact day and slot: the school day fills in around them
         first(isAg && hasFixedSlot),
         // Other AGs need enough regular lessons on their day
         last(isAg),
-        last(isBoundary && !isCoupled(subject)),
+        last(isBoundary && !isGroup),
         first(!isAg && hasFixedSlot),
         // Needs all classes of the group at one of a few slots
-        first(isCoupled(subject) && subject.allowed_slots.length > 0),
+        first(isGroup && subject.allowed_slots.length > 0),
         // Before the partner subject gets placed class by class with different teachers
-        first(isCoupled(subject) && subject.parallel_partner_subject_ids.length > 0),
-        first(isBoundary && isCoupled(subject)),
+        first(isGroup && subject.parallel_partner_subject_ids.length > 0),
+        first(isBoundary && isGroup),
         first(isDesignated),
         getSubjectAllowedDays(subject).length * slotCount,
-        -subject.coupled_class_ids.length,
+        isGroup ? -subject.coupled_class_ids.length : 0,
         teachers.filter((t) => isSubjectAllowedForClass(t, subject.id, cls.id)).length,
         -remaining,
       ];
@@ -182,13 +188,17 @@ export class AssignmentList {
   }
 
   // All classes of a coupled group are placed together with the leading one. That is the
-  // class with the hours of a trainee, so that both parts of its demand lead the group.
+  // class with the hours of a trainee, so that both parts of its demand lead the group, or
+  // else the one with the most hours.
   private chooseLeader(subject: Subject) {
     const group = this.items.filter(
-      (a) => a.subject.id === subject.id && subject.coupled_class_ids.includes(a.cls.id),
+      (a) => a.subject.id === subject.id && isCoupled(subject, a.cls.id),
     );
     if (group.length === 0) return;
-    const leader: SchoolClass = (group.find((a) => a.fixedTeacherId !== undefined) ?? group[0]).cls;
+    const [{ cls: leader }] = sortByRanks(group, (a) => [
+      a.fixedTeacherId === undefined ? 1 : 0,
+      -a.remaining,
+    ]);
     for (const { cls } of group) {
       if (cls.id !== leader.id) this.followers.add(lessonKey(cls.id, subject.id));
     }

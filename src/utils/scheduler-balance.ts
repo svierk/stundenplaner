@@ -97,7 +97,7 @@ export class DayBalance {
   }
 
   private isMovable(unit: LessonUnit): boolean {
-    return unit.lessons.every((e) => !isCoupled(this.state.getSubject(e.subject_id)!));
+    return unit.lessons.every((e) => !isCoupled(this.state.getSubject(e.subject_id)!, e.class_id));
   }
 
   private isBusy(teacherId: number, day: Weekday, slot: number): boolean {

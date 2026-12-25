@@ -209,11 +209,6 @@ export class SchedulerState {
     return this.gradeConfigs.get(cls.grade_level)?.min_hours_per_day ?? DEFAULT_MIN_HOURS;
   }
 
-  /** Other classes that attend a lesson of the subject together with `cls`. */
-  getFollowers(subject: Subject, cls: SchoolClass): SchoolClass[] {
-    return this.getCoupledClasses(subject).filter((c) => c.id !== cls.id);
-  }
-
   getCoupledClasses(subject: Subject): SchoolClass[] {
     return subject.coupled_class_ids
       .filter((id) => !subject.excluded_class_ids.includes(id))
@@ -240,6 +235,16 @@ export class SchedulerState {
     return (this.classStates.get(cls.id)!.slotsPerDay.get(day) ?? 0) >= this.getMaxHours(cls);
   }
 
+  /** Whether the subject allows the position and the day of the class has room for it. */
+  isPossibleAt(subject: Subject, cls: SchoolClass, { day, slot }: Position): boolean {
+    const { slots } = this.classStates.get(cls.id)!;
+    return (
+      getSubjectAllowedDays(subject).includes(day) &&
+      getSubjectAllowedSlots(subject, this.getMaxHours(cls)).includes(slot) &&
+      (slots.has(slotKey(day, slot)) || !this.isDayFull(cls, day))
+    );
+  }
+
   /** AGs only take place on days that reach the minimum of lessons without them. */
   hasMinimumWithoutAgs(cls: SchoolClass, day: Weekday): boolean {
     const hours = this.classStates.get(cls.id)!.nonAgSlotsPerDay.get(day) ?? 0;
@@ -263,8 +268,8 @@ export class SchedulerState {
   }
 
   /**
-   * A partner pair (Deutsch | LMS) or a shared coupled slot (Mathe | LMS): moving only one of
-   * the lessons would strand the other one.
+   * Lessons of partner subjects at the same time, e.g. Deutsch | LMS: moving only one of them
+   * would strand the other one.
    */
   private isCoLocated(entry: DraftEntry): boolean {
     return this.entries.some(
@@ -278,7 +283,9 @@ export class SchedulerState {
 
   /** Lessons that involve other lessons or classes stay where they are. */
   isMovable(entry: DraftEntry): boolean {
-    return !isCoupled(this.getSubject(entry.subject_id)!) && !this.isCoLocated(entry);
+    return (
+      !isCoupled(this.getSubject(entry.subject_id)!, entry.class_id) && !this.isCoLocated(entry)
+    );
   }
 
   // ── Changes ─────────────────────────────────────────────────────────────────
