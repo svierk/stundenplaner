@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Download, Upload, Database, AlertTriangle, Clock } from "lucide-react";
+import { Download, Upload, Database, AlertTriangle, Clock, RefreshCw } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { save, open } from "@tauri-apps/plugin-dialog";
 import { HelpButton } from "@/components/help/help-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { UpdateDialog } from "@/components/updates/update-dialog";
 import { useGradeLevelStore } from "@/stores/grade-level-store";
 import { useToast } from "@/hooks/use-toast";
 import { confirmAction } from "@/utils/confirm-action";
@@ -211,12 +212,23 @@ export function SettingsPage() {
         <CardHeader>
           <CardTitle>Über die App</CardTitle>
         </CardHeader>
-        <CardContent className="text-sm text-muted-foreground space-y-1">
-          <p>
-            <strong>Stundenplaner</strong> – Dynamischer Stundenplan-Generator für Grundschulen
-          </p>
-          <p>Version: {version}</p>
-          <p>Läuft vollständig lokal, ohne Cloud- oder Netzwerkabhängigkeiten.</p>
+        <CardContent className="space-y-4">
+          <div className="text-sm text-muted-foreground space-y-1">
+            <p>
+              <strong>Stundenplaner</strong> – Dynamischer Stundenplan-Generator für Grundschulen
+            </p>
+            <p>Version: {version}</p>
+            <p>
+              Läuft vollständig lokal, ohne Cloud. Nur bei der Suche nach Updates fragt die App bei
+              GitHub nach der neuesten Version. Ihre Daten werden dabei nicht übertragen.
+            </p>
+          </div>
+          <UpdateDialog>
+            <Button variant="outline">
+              <RefreshCw className="h-4 w-4" />
+              Nach Updates suchen
+            </Button>
+          </UpdateDialog>
         </CardContent>
       </Card>
     </div>

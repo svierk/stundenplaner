@@ -9,6 +9,9 @@ use tokio::fs;
 
 use crate::db::get_migrations;
 
+const BACKUP_PREFIX: &str = "stundenplaner-";
+const KEPT_BACKUPS: usize = 5;
+
 /// The folder the SQL plugin uses for `sqlite:` addresses.
 pub fn get_db_path<R: Runtime>(app: &impl Manager<R>) -> tauri::Result<PathBuf> {
     Ok(app.path().app_config_dir()?.join("stundenplaner.db"))
@@ -129,10 +132,44 @@ pub async fn apply_import(db_path: &Path) -> std::io::Result<()> {
     fs::rename(&import, db_path).await
 }
 
+/// Saves the database next to it, because a newer version of the app may change its structure.
+/// There is one backup for each version that was replaced, of which the latest are kept.
+async fn back_up(db_path: &Path, version: &str) -> Result<(), String> {
+    let dir = db_path.with_file_name("backups");
+    fs::create_dir_all(&dir).await.map_err(|e| e.to_string())?;
+    export(db_path, &dir.join(format!("{BACKUP_PREFIX}{version}.db"))).await?;
+    // An old backup that cannot be removed is no reason to refuse the update
+    let _ = remove_old_backups(&dir).await;
+    Ok(())
+}
+
+async fn remove_old_backups(dir: &Path) -> std::io::Result<()> {
+    let mut backups = Vec::new();
+    let mut entries = fs::read_dir(dir).await?;
+    while let Some(entry) = entries.next_entry().await? {
+        // The user may keep other files here
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with(BACKUP_PREFIX) && name.ends_with(".db") {
+            backups.push((entry.metadata().await?.modified()?, entry.path()));
+        }
+    }
+    backups.sort();
+    for (_, path) in backups.iter().rev().skip(KEPT_BACKUPS) {
+        fs::remove_file(path).await?;
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn export_database(app: AppHandle, dest_path: String) -> Result<(), String> {
     let db_path = get_db_path(&app).map_err(|e| e.to_string())?;
     export(&db_path, Path::new(&dest_path)).await
+}
+
+#[tauri::command]
+pub async fn back_up_database(app: AppHandle) -> Result<(), String> {
+    let db_path = get_db_path(&app).map_err(|e| e.to_string())?;
+    back_up(&db_path, &app.package_info().version.to_string()).await
 }
 
 /// Imports a database and restarts the app, which then opens it.
@@ -220,6 +257,39 @@ mod tests {
             assert!(export(&dir.join("missing.db"), &backup).await.is_err());
             assert_eq!(std::fs::read_to_string(&backup).unwrap(), "earlier");
             assert_eq!(files(&dir), ["backup.db"]);
+        });
+    }
+
+    #[test]
+    fn backs_up_before_an_update_and_keeps_the_latest() {
+        in_temp_dir("back-up", |dir| async move {
+            let (db, backups) = (dir.join("app.db"), dir.join("backups"));
+            let conn = create_db(&db, "1a").await;
+            back_up(&db, "1.2.0").await.unwrap();
+            back_up(&db, "1.2.0").await.unwrap();
+            assert_eq!(files(&backups), ["stundenplaner-1.2.0.db"]);
+            assert_eq!(classes(&backups.join("stundenplaner-1.2.0.db")).await, ["1a"]);
+
+            // By age, not by name: 1.10.0 is newer than 1.9.0
+            let now = std::time::SystemTime::now();
+            for (age, version) in ["1.10.0", "1.9.0", "1.8.0", "1.7.0", "1.6.0"].iter().enumerate() {
+                let file = std::fs::File::create(backups.join(format!("stundenplaner-{version}.db"))).unwrap();
+                file.set_modified(now - std::time::Duration::from_secs(3600 * (age as u64 + 1))).unwrap();
+            }
+            std::fs::write(backups.join("eigene.db"), "").unwrap();
+            back_up(&db, "1.11.0").await.unwrap();
+            conn.close().await.unwrap();
+            assert_eq!(
+                files(&backups),
+                [
+                    "eigene.db",
+                    "stundenplaner-1.10.0.db",
+                    "stundenplaner-1.11.0.db",
+                    "stundenplaner-1.2.0.db",
+                    "stundenplaner-1.8.0.db",
+                    "stundenplaner-1.9.0.db"
+                ]
+            );
         });
     }
 

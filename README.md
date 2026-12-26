@@ -42,7 +42,9 @@ Eine Desktop-Anwendung zur automatischen Erstellung von Wochenstundenplänen fü
 
 ## Datenschutz
 
-Alle Daten werden **lokal auf Ihrem Gerät** in einer SQLite-Datenbank gespeichert. Die App hat keine Cloud- oder Netzwerkabhängigkeiten und funktioniert vollständig offline.
+Alle Daten werden **lokal auf Ihrem Gerät** in einer SQLite-Datenbank gespeichert. Die App braucht weder Konto noch Cloud und funktioniert vollständig offline.
+
+Nur für die Suche nach Updates fragt sie beim Start bei GitHub nach der neuesten Version. Dabei werden keine Eingaben übertragen, GitHub sieht aber wie bei jedem Seitenaufruf die IP-Adresse. Die Suche beim Start lässt sich unter _Einstellungen_ → _Nach Updates suchen_ abschalten.
 
 ---
 
@@ -56,19 +58,26 @@ Die Pakete stehen unter [Releases](https://github.com/svierk/stundenplaner/relea
 | Windows (64 Bit) | `Stundenplaner_*_x64-setup.exe` | Ausführen, Administratorrechte sind nicht nötig |
 | Linux (64 Bit) | `Stundenplaner_*_amd64.deb` / `Stundenplaner-*.x86_64.rpm` | Mit der Paketverwaltung installieren |
 
-> **Hinweis zu macOS:** Die App ist nicht mit einem Apple-Zertifikat signiert, deshalb verhindert macOS den ersten Start. Danach lässt sie sich unter _Systemeinstellungen_ → _Datenschutz & Sicherheit_ über _Dennoch öffnen_ freigeben. Das ist bei jedem heruntergeladenen Update erneut nötig.
+> **Hinweis zu macOS:** Die App ist nicht mit einem Apple-Zertifikat signiert, deshalb verhindert macOS den ersten Start. Danach lässt sie sich unter _Systemeinstellungen_ → _Datenschutz & Sicherheit_ über _Dennoch öffnen_ freigeben. Das ist bei jedem selbst heruntergeladenen Update erneut nötig, bei einem Update aus der App heraus nicht.
 
 > **Hinweis zu Windows SmartScreen:** Die Pakete sind nicht signiert. Windows zeigt beim ersten Start deshalb die Warnung „Der Computer wurde durch Windows geschützt“. Über _Weitere Informationen_ → _Trotzdem ausführen_ lässt sich die App starten.
 
 ### Update und Umzug auf ein anderes Gerät
 
-Für ein Update die neue Version wie oben installieren und die alte dabei ersetzen. Die Daten liegen getrennt von der App und bleiben erhalten:
+Ab Version 1.2.0 sucht die App beim Start nach einer neuen Version und zeigt unten links _Update verfügbar_ an. Über _Einstellungen_ → _Nach Updates suchen_ geht das auch von Hand.
+
+- **Windows und macOS:** Die App lädt das Update herunter, sichert die Daten, installiert es und startet neu.
+- **Linux:** Die App öffnet die Download-Seite, installiert wird mit der Paketverwaltung.
+
+Für ein Update von Hand die App beenden, die neue Version wie oben installieren und die alte dabei ersetzen. Die Daten liegen getrennt von der App und bleiben erhalten:
 
 | Betriebssystem | Pfad |
 |---|---|
 | macOS | `~/Library/Application Support/com.sebastianoschwarz.stundenplaner/stundenplaner.db` |
 | Windows | `%APPDATA%\com.sebastianoschwarz.stundenplaner\stundenplaner.db` |
 | Linux | `~/.config/com.sebastianoschwarz.stundenplaner/stundenplaner.db` |
+
+Die Sicherungen vor einem Update liegen dort im Unterordner `backups`. Es werden nur die letzten fünf aufbewahrt.
 
 Auf ein anderes Gerät kommen die Daten über _Einstellungen_ → _Datenbank exportieren_ und dort _Datenbank importieren_. Der Import ersetzt den kompletten Datenbestand und startet die App neu.
 
@@ -139,6 +148,16 @@ npm run tauri build
 Die [Dokumentation](https://svierk.github.io/stundenplaner/) entsteht mit [VitePress](https://vitepress.dev/) aus dem Ordner `docs/` und wird bei jedem Push auf `main` veröffentlicht. Ihre Bilder zeigen eine erfundene Beispielschule. Nach Änderungen an der Oberfläche erzeugt `npm run docs:screenshots` sie neu.
 
 Die Hilfetexte der App stehen in `src/components/help/setting-help.ts`. Ein Test prüft, dass jede Einstellung mit Hilfe auch in der Dokumentation beschrieben ist.
+
+### Release
+
+1. Die Version in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml` und `src-tauri/Cargo.lock` erhöhen und den Pull Request mergen.
+2. Die CI legt auf `main` einen Release-Entwurf für diese Version an und hängt alle Pakete an. Gibt es den Entwurf schon, tauscht sie nur die Pakete aus, der Text bleibt erhalten.
+3. Sobald der Lauf abgeschlossen ist, den Text prüfen und das Release veröffentlichen. Ab dann bieten installierte Apps das Update an.
+
+Ein veröffentlichtes Release ändert die CI nicht mehr. `latest.json` und `*.app.tar.gz` müssen am Release bleiben, weil die Apps das Update darüber finden und installieren.
+
+Die Apps nehmen nur Updates an, die zum öffentlichen Schlüssel in `src-tauri/tauri.conf.json` passen. Der private Schlüssel liegt als Secret `TAURI_SIGNING_PRIVATE_KEY` im Repository. Geht er verloren, lassen sich installierte Apps nur noch von Hand aktualisieren.
 
 ### Qualitätsprüfungen
 
