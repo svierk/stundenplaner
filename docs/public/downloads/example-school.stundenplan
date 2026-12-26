@@ -10,63 +10,63 @@
       "name": "1a",
       "grade_level": 1,
       "allow_free_periods": false,
-      "created_at": "2026-12-25 23:50:08"
+      "created_at": "2026-12-26 00:14:57"
     },
     {
       "id": 2,
       "name": "1b",
       "grade_level": 1,
       "allow_free_periods": false,
-      "created_at": "2026-12-25 23:50:08"
+      "created_at": "2026-12-26 00:14:57"
     },
     {
       "id": 3,
       "name": "2a",
       "grade_level": 2,
       "allow_free_periods": false,
-      "created_at": "2026-12-25 23:50:08"
+      "created_at": "2026-12-26 00:14:57"
     },
     {
       "id": 4,
       "name": "2b",
       "grade_level": 2,
       "allow_free_periods": false,
-      "created_at": "2026-12-25 23:50:08"
+      "created_at": "2026-12-26 00:14:57"
     },
     {
       "id": 5,
       "name": "3a",
       "grade_level": 3,
       "allow_free_periods": false,
-      "created_at": "2026-12-25 23:50:08"
+      "created_at": "2026-12-26 00:14:57"
     },
     {
       "id": 6,
       "name": "3b",
       "grade_level": 3,
       "allow_free_periods": false,
-      "created_at": "2026-12-25 23:50:08"
+      "created_at": "2026-12-26 00:14:57"
     },
     {
       "id": 7,
       "name": "4a",
       "grade_level": 4,
       "allow_free_periods": false,
-      "created_at": "2026-12-25 23:50:08"
+      "created_at": "2026-12-26 00:14:57"
     },
     {
       "id": 8,
       "name": "4b",
       "grade_level": 4,
       "allow_free_periods": false,
-      "created_at": "2026-12-25 23:50:08"
+      "created_at": "2026-12-26 00:14:57"
     }
   ],
   "subjects": [
     {
       "id": 11,
       "name": "Chor-AG",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "category": "activity",
       "no_double_periods": false,
       "no_double_staffing": true,
@@ -101,7 +101,7 @@
     {
       "id": 1,
       "name": "Deutsch",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "category": "main",
       "no_double_periods": false,
       "no_double_staffing": false,
@@ -156,7 +156,7 @@
     {
       "id": 4,
       "name": "Englisch",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "category": "minor",
       "no_double_periods": false,
       "no_double_staffing": false,
@@ -195,7 +195,7 @@
     {
       "id": 10,
       "name": "Förderung",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "category": "minor",
       "no_double_periods": false,
       "no_double_staffing": true,
@@ -232,7 +232,7 @@
     {
       "id": 5,
       "name": "Kunst",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "category": "minor",
       "no_double_periods": false,
       "no_double_staffing": false,
@@ -285,7 +285,7 @@
     {
       "id": 2,
       "name": "Mathematik",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "category": "main",
       "no_double_periods": false,
       "no_double_staffing": false,
@@ -338,7 +338,7 @@
     {
       "id": 6,
       "name": "Musik",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "category": "minor",
       "no_double_periods": true,
       "no_double_staffing": false,
@@ -391,7 +391,7 @@
     {
       "id": 9,
       "name": "Philosophie",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "category": "minor",
       "no_double_periods": false,
       "no_double_staffing": true,
@@ -446,7 +446,7 @@
     {
       "id": 8,
       "name": "Religion",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "category": "minor",
       "no_double_periods": false,
       "no_double_staffing": true,
@@ -501,7 +501,7 @@
     {
       "id": 3,
       "name": "Sachunterricht",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "category": "minor",
       "no_double_periods": false,
       "no_double_staffing": false,
@@ -554,7 +554,7 @@
     {
       "id": 12,
       "name": "Schach-AG",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "category": "activity",
       "no_double_periods": false,
       "no_double_staffing": true,
@@ -587,7 +587,7 @@
     {
       "id": 7,
       "name": "Sport",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "category": "minor",
       "no_double_periods": false,
       "no_double_staffing": false,
@@ -650,7 +650,7 @@
       "free_days": [],
       "own_class_id": 1,
       "own_class_name": "1a",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "allowed_subjects": [
         {
           "subject_id": 1,
@@ -700,7 +700,7 @@
       "free_days": [],
       "own_class_id": 8,
       "own_class_name": "4b",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "allowed_subjects": [
         {
           "subject_id": 1,
@@ -750,7 +750,7 @@
       "free_days": [],
       "own_class_id": 5,
       "own_class_name": "3a",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "allowed_subjects": [
         {
           "subject_id": 1,
@@ -802,7 +802,7 @@
       "has_free_day": false,
       "free_days": [],
       "own_class_id": null,
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "allowed_subjects": [
         {
           "subject_id": 7,
@@ -830,7 +830,7 @@
       "free_days": [],
       "own_class_id": 3,
       "own_class_name": "2a",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "allowed_subjects": [
         {
           "subject_id": 1,
@@ -884,7 +884,7 @@
       "free_days": [],
       "own_class_id": 2,
       "own_class_name": "1b",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "allowed_subjects": [
         {
           "subject_id": 1,
@@ -934,7 +934,7 @@
       "free_days": [],
       "own_class_id": 7,
       "own_class_name": "4a",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "allowed_subjects": [
         {
           "subject_id": 1,
@@ -988,7 +988,7 @@
         5
       ],
       "own_class_id": null,
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "allowed_subjects": [
         {
           "subject_id": 6,
@@ -1020,7 +1020,7 @@
       "free_days": [],
       "own_class_id": 6,
       "own_class_name": "3b",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "allowed_subjects": [
         {
           "subject_id": 1,
@@ -1075,7 +1075,7 @@
       "has_free_day": false,
       "free_days": [],
       "own_class_id": null,
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "allowed_subjects": [],
       "forbidden_subject_ids": [],
       "additional_duty_name": null,
@@ -1121,7 +1121,7 @@
       "free_days": [],
       "own_class_id": 4,
       "own_class_name": "2b",
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "allowed_subjects": [
         {
           "subject_id": 1,
@@ -1170,7 +1170,7 @@
       "has_free_day": false,
       "free_days": [],
       "own_class_id": null,
-      "created_at": "2026-12-25 23:50:08",
+      "created_at": "2026-12-26 00:14:57",
       "allowed_subjects": [
         {
           "subject_id": 8,
