@@ -5,7 +5,7 @@ import reactHooksPlugin from "eslint-plugin-react-hooks";
 import reactRefreshPlugin from "eslint-plugin-react-refresh";
 
 export default tseslint.config(
-  { ignores: ["coverage", "dist", "src-tauri"] },
+  { ignores: ["coverage", "dist", "docs/.vitepress/cache", "docs/.vitepress/dist", "src-tauri"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { HelpButton } from "@/components/help/help-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -71,7 +72,10 @@ function AllowedSubjectSelect({
 
   return (
     <div className="space-y-1.5">
-      <Label>Erlaubte Fächer</Label>
+      <div className="flex items-center gap-1.5">
+        <Label>Erlaubte Fächer</Label>
+        <HelpButton setting="teacherAllowedSubjects" />
+      </div>
       <div className="rounded-md border border-gray-200 p-2 max-h-52 overflow-y-auto space-y-1 bg-gray-50">
         {subjects.length === 0 ? (
           <p className="text-xs text-muted-foreground p-1">Keine Fächer vorhanden</p>
@@ -134,7 +138,10 @@ function ForbiddenSubjectSelect({
 
   return (
     <div className="space-y-1.5">
-      <Label>Nicht erlaubte Fächer</Label>
+      <div className="flex items-center gap-1.5">
+        <Label>Nicht erlaubte Fächer</Label>
+        <HelpButton setting="teacherForbiddenSubjects" />
+      </div>
       <div className="rounded-md border border-gray-200 p-2 max-h-36 overflow-y-auto space-y-1 bg-gray-50">
         {subjects.length === 0 ? (
           <p className="text-xs text-muted-foreground p-1">Keine Fächer vorhanden</p>
@@ -199,9 +206,11 @@ function TrainingSubjectConfigEditor({
     <div className="rounded-md border border-gray-200 p-3 space-y-3 bg-gray-50">
       <p className="text-sm font-medium">{title}</p>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 items-end gap-3">
         <div className="space-y-1.5">
-          <Label className="text-sm text-muted-foreground">Fach</Label>
+          <div className="flex min-h-4 items-center">
+            <Label className="text-sm text-muted-foreground">Fach</Label>
+          </div>
           <Select
             value={config.subject_id ? config.subject_id.toString() : ""}
             onValueChange={(v) => onChange({ ...config, subject_id: Number(v) })}
@@ -221,7 +230,10 @@ function TrainingSubjectConfigEditor({
           </Select>
         </div>
         <div className="space-y-1.5">
-          <Label className="text-sm text-muted-foreground">Ausbildungslehrkraft</Label>
+          <div className="flex items-center gap-1.5">
+            <Label className="text-sm text-muted-foreground">Ausbildungslehrkraft</Label>
+            <HelpButton setting="trainingMentor" />
+          </div>
           <Select
             value={config.mentor_teacher_id?.toString() ?? ""}
             onValueChange={(v) => onChange({ ...config, mentor_teacher_id: Number(v) })}
@@ -239,7 +251,10 @@ function TrainingSubjectConfigEditor({
           </Select>
         </div>
         <div className="space-y-1.5">
-          <Label className="text-sm text-muted-foreground">Vertretung (Reststunden)</Label>
+          <div className="flex items-center gap-1.5">
+            <Label className="text-sm text-muted-foreground">Vertretung (Reststunden)</Label>
+            <HelpButton setting="trainingSubstitute" />
+          </div>
           <Select
             value={config.substitute_teacher_id?.toString() ?? "none"}
             onValueChange={(v) =>
@@ -261,9 +276,12 @@ function TrainingSubjectConfigEditor({
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 items-end gap-3">
         <div className="space-y-1.5">
-          <Label className="text-sm text-muted-foreground">Eigenverantwortlich (EU)</Label>
+          <div className="flex items-center gap-1.5">
+            <Label className="text-sm text-muted-foreground">Eigenverantwortlich (EU)</Label>
+            <HelpButton setting="trainingIndependent" />
+          </div>
           <Input
             type="number"
             min={1}
@@ -273,7 +291,10 @@ function TrainingSubjectConfigEditor({
           />
         </div>
         <div className="space-y-1.5">
-          <Label className="text-sm text-muted-foreground">Hospitation</Label>
+          <div className="flex items-center gap-1.5">
+            <Label className="text-sm text-muted-foreground">Hospitation</Label>
+            <HelpButton setting="trainingObservation" />
+          </div>
           <Input
             type="number"
             min={0}
@@ -283,7 +304,10 @@ function TrainingSubjectConfigEditor({
           />
         </div>
         <div className="space-y-1.5">
-          <Label className="text-sm text-muted-foreground">Unter Anleitung (UuA)</Label>
+          <div className="flex items-center gap-1.5">
+            <Label className="text-sm text-muted-foreground">Unter Anleitung (UuA)</Label>
+            <HelpButton setting="trainingGuided" />
+          </div>
           <Input
             type="number"
             min={0}
@@ -295,7 +319,10 @@ function TrainingSubjectConfigEditor({
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-sm text-muted-foreground">EU-Klassen</Label>
+        <div className="flex items-center gap-1.5">
+          <Label className="text-sm text-muted-foreground">EU-Klassen</Label>
+          <HelpButton setting="trainingClasses" />
+        </div>
         <div className="flex gap-3 flex-wrap">
           {classes.map((c) => (
             <label key={c.id} className="flex items-center gap-1.5 cursor-pointer text-sm">
@@ -453,7 +480,10 @@ export function TeacherForm({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Kürzel</Label>
+              <div className="flex items-center gap-1.5">
+                <Label>Kürzel</Label>
+                <HelpButton setting="teacherAbbreviation" />
+              </div>
               <Input
                 value={abbreviation}
                 onChange={(e) => setAbbreviation(e.target.value)}
@@ -462,7 +492,10 @@ export function TeacherForm({
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Stunden pro Woche</Label>
+              <div className="flex items-center gap-1.5">
+                <Label>Stunden pro Woche</Label>
+                <HelpButton setting="teacherHours" />
+              </div>
               <Input
                 type="number"
                 min={1}
@@ -483,6 +516,7 @@ export function TeacherForm({
                   onCheckedChange={(v) => setIsClassTeacher(!!v)}
                 />
                 <Label htmlFor="classTeacher">Kann Klassenleitung sein</Label>
+                <HelpButton setting="teacherClass" />
               </div>
               {isClassTeacher && (
                 <div className="pl-6 space-y-1.5">
@@ -516,6 +550,7 @@ export function TeacherForm({
                   onCheckedChange={(v) => setHasAdditionalDuty(!!v)}
                 />
                 <Label htmlFor="additionalDuty">Hat Ermäßigungsstunden</Label>
+                <HelpButton setting="teacherReduction" />
               </div>
               {hasAdditionalDuty && (
                 <div className="pl-6 grid grid-cols-2 gap-3">
@@ -552,6 +587,7 @@ export function TeacherForm({
                   onCheckedChange={(v) => setHasFreeDay(!!v)}
                 />
                 <Label htmlFor="freeDay">Hat freien Tag</Label>
+                <HelpButton setting="teacherFreeDay" />
               </div>
               {hasFreeDay && (
                 <div className="pl-6 flex gap-3 flex-wrap">
@@ -577,6 +613,7 @@ export function TeacherForm({
                   onCheckedChange={(v) => setHasFreeSlots(!!v)}
                 />
                 <Label htmlFor="freeSlots">Hat freie Stunden</Label>
+                <HelpButton setting="teacherFreeSlots" />
               </div>
               {hasFreeSlots && (
                 <div className="pl-6 flex gap-3 flex-wrap">
@@ -602,6 +639,7 @@ export function TeacherForm({
                   onCheckedChange={(v) => setIsTrainee(!!v)}
                 />
                 <Label htmlFor="isTrainee">Lehrkraft im Vorbereitungsdienst (LiV)</Label>
+                <HelpButton setting="teacherTrainee" />
               </div>
               {isTrainee && (
                 <div className="pl-6 space-y-3">

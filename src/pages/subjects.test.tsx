@@ -14,6 +14,7 @@ import {
   fill,
   firstColumn,
   renderPage,
+  section,
 } from "@/test/render-page";
 import { SubjectsPage } from "./subjects";
 
@@ -21,8 +22,6 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ confirm: vi.fn() }));
 vi.mock("@tauri-apps/plugin-sql", () => import("@/test/memory-database"));
 
 const nameInput = () => screen.getByPlaceholderText("z.B. Deutsch");
-/** The part of the form below a heading. */
-const section = (label: RegExp) => within(screen.getByText(label).parentElement!);
 const clickIn = (label: RegExp, name: string) =>
   userEvent.click(section(label).getByRole("checkbox", { name }));
 

@@ -9,15 +9,19 @@
 
 Eine Desktop-Anwendung zur automatischen Erstellung von Wochenstundenplänen für Grundschulen. Fächer, Lehrkräfte und Klassen einmalig konfigurieren – die App erstellt einen optimierten Stundenplan und exportiert ihn nach Excel oder als PDF.
 
+**[Dokumentation](https://svierk.github.io/stundenplaner/)** · [Erste Schritte](https://svierk.github.io/stundenplaner/quick-start) · [Alle Einstellungen](https://svierk.github.io/stundenplaner/configuration/) · [Regelwerk](https://svierk.github.io/stundenplaner/scheduling-rules) · [Video (28 Sekunden)](https://svierk.github.io/stundenplaner/#kurzvideo)
+
 ## Vorschau
 
-<img src="./preview.webp" alt="preview" width="700">
+<img src="./docs/public/images/timetable.webp" alt="Stundenplan der Klasse 1a einer erfundenen Beispielschule in der App" width="700">
 
 ## Funktionen
 
 - **Fachverwaltung** – Fächer mit Kategorie (Hauptfach, Nebenfach, AG), klassenstufenspezifischen Wochenstunden, erlaubten Wochentagen und Stundenbeschränkungen konfigurieren; Einschränkungen wie Keine Doppelstunden, nachrangige Doppelbesetzung und Kein Parallelunterricht festlegen
 - **Lehrkräfteverwaltung** – Lehrkraftprofile mit erlaubten Fächern (inkl. optionaler Klasseneinschränkung), nicht erlaubten Fächern, Wochenstunden, Ermäßigungsstunden, freien Tagen, freien Stunden und Klassenleitungszuweisungen (auch mehrere pro Klasse) pflegen
-- **Klassenverwaltung** – Klassen mit Klassenstufe und Freistunden-Option anlegen; Min./Max.-Stunden pro Tag klassenstufenübergreifend konfigurieren
+- **Klassenverwaltung** – Klassen mit Klassenstufe und Freistunden-Option anlegen; Min./Max.-Stunden pro Tag je Klassenstufe unter _Einstellungen_ festlegen
+- **Lehrkräfte im Vorbereitungsdienst (LiV)** – Ausbildungsfächer mit eigenverantwortlichem Unterricht, Hospitation und Unterricht unter Anleitung einplanen
+- **Hilfe an jeder Einstellung** – Ein Fragezeichen erklärt, wie sich die Einstellung auf den Stundenplan auswirkt
 - **Suche** – Fächer, Lehrkräfte und Klassen in den Übersichten nach Name und weiteren angezeigten Angaben filtern, z. B. Kürzel, Klassenstufe oder Grund der Ermäßigung
 - **Automatische Stundenplanerstellung** – Constraint-basierter Algorithmus, der alle konfigurierten Regeln berücksichtigt:
   - Lehrkraftverfügbarkeit und Fachkompetenz (priorisierte Zuordnung: designierte Klasse → allgemein erlaubt → Fallback)
@@ -27,9 +31,10 @@ Eine Desktop-Anwendung zur automatischen Erstellung von Wochenstundenplänen fü
   - Keine Doppelstunden und kein Parallelunterricht (auch fächerübergreifend)
   - Doppelbesetzung aus der Restkapazität der Lehrkräfte (pro Fach als nachrangig einstellbar)
   - Minimierung von Freistunden im Klassenprogramm
-  - Alle Regeln im Detail: [Regelwerk](docs/scheduling-rules.md)
+  - Alle Regeln im Detail: [Regelwerk](https://svierk.github.io/stundenplaner/scheduling-rules)
 - **Excel- und PDF-Export** – Stundenpläne aller Klassen oder aller Lehrkräfte in einer Datei (ein Tabellenblatt oder eine Seite pro Plan, in Excel bei den Lehrkräften zusätzlich eine Auslastungsübersicht) sowie einzelne Pläne zum Verteilen; Darstellung wie in der App, jeder Plan passt auf eine A4-Seite im Querformat
 - **Gesamtübersicht in Excel** – Fächerverteilung mit Stundenkonto der Lehrkräfte, Hauptstundenplan mit allen Klassen nebeneinander sowie Lehrer- und Klassenplanung mit dem Plan der jeweils ausgewählten Lehrkraft oder Klasse, zum Weiterarbeiten mit Formeln, Auswahllisten, Filter und farbiger Hervorhebung
+- **Stunden tauschen** – Im Klassenplan Stunden mit der Maus tauschen; mögliche Ziele sind markiert
 - **Stundenpläne verwalten und teilen** – Stundenpläne umbenennen, löschen und als Datei an ein anderes Gerät weitergeben; der Import legt fehlende Klassen, Fächer und Lehrkräfte an und lässt vorhandene unverändert
 - **Datenbankimport/-export** – Vollständige SQLite-Datenbanksicherung und -wiederherstellung
 
@@ -124,6 +129,16 @@ npm run tauri build
 | `npm run test:coverage` | Unit-Tests mit Testabdeckung ausführen, Bericht in `coverage/` |
 | `npm run lint` | Code mit ESLint prüfen (`lint:fix` behebt Fehler automatisch) |
 | `npm run prettier` | Formatierung mit Prettier prüfen (`prettier:fix` formatiert den Code) |
+| `npm run docs:dev` | Dokumentation lokal anzeigen |
+| `npm run docs:build` | Dokumentation bauen, meldet auch tote Links |
+| `npm run docs:screenshots` | Bilder der Dokumentation und die Beispielschule neu erzeugen, benötigt Google Chrome |
+| `npm run test:docs` | Skripte der Dokumentation testen |
+
+### Dokumentation
+
+Die [Dokumentation](https://svierk.github.io/stundenplaner/) entsteht mit [VitePress](https://vitepress.dev/) aus dem Ordner `docs/` und wird bei jedem Push auf `main` veröffentlicht. Ihre Bilder zeigen eine erfundene Beispielschule. Nach Änderungen an der Oberfläche erzeugt `npm run docs:screenshots` sie neu.
+
+Die Hilfetexte der App stehen in `src/components/help/setting-help.ts`. Ein Test prüft, dass jede Einstellung mit Hilfe auch in der Dokumentation beschrieben ist.
 
 ### Qualitätsprüfungen
 
@@ -135,9 +150,9 @@ Bei jedem Pull Request laufen in der CI Prettier, ESLint, die Tests von Frontend
 
 ## Arbeitsablauf
 
-1. **Fächer konfigurieren** – Alle Schulfächer mit Kategorie, Klassenstufenstunden und Einschränkungen anlegen
-2. **Lehrkräfte konfigurieren** – Alle Lehrkräfte mit Fachkompetenzen, Verfügbarkeiten und Ermäßigungsstunden anlegen
-3. **Klassen konfigurieren** – Klassen anlegen und Min./Max.-Stunden pro Tag klassenstufenweise festlegen
+1. **Klassen konfigurieren** – Klassen anlegen und unter _Einstellungen_ die Min./Max.-Stunden pro Tag je Klassenstufe prüfen
+2. **Fächer konfigurieren** – Alle Schulfächer mit Kategorie, Klassenstufenstunden und Einschränkungen anlegen
+3. **Lehrkräfte konfigurieren** – Alle Lehrkräfte mit Fachkompetenzen, Verfügbarkeiten und Ermäßigungsstunden anlegen
 4. **Stundenplan erstellen** – Auf „Stundenplan generieren" auf der Stundenplanseite klicken
 5. **Prüfen & Exportieren** – Den erstellten Stundenplan prüfen und als Excel- oder PDF-Datei exportieren: über die Buttons oben rechts alle Pläne der gewählten Ansicht (Klassen oder Lehrkräfte), über die Buttons an einem Plan nur diesen
 
@@ -153,14 +168,20 @@ stundenplaner/
 │   │   ├── layout/               # App-Shell (Sidebar, Layout)
 │   │   ├── subjects/             # Fachformular-Komponenten
 │   │   ├── teachers/             # Lehrkraftformular-Komponenten
-│   │   └── classes/              # Klassenformular-Komponenten
+│   │   ├── classes/              # Klassenformular-Komponenten
+│   │   ├── timetable/            # Stundenplan-Raster, Warnungen, Verwaltung
+│   │   └── help/                 # Hilfe zu den Einstellungen
 │   ├── pages/                    # Routen-Seitenkomponenten
 │   ├── services/                 # Datenbankzugriffsschicht
 │   ├── stores/                   # Zustand-Stores
 │   ├── types/                    # TypeScript-Typen & Konstanten
 │   └── utils/                    # Planungsalgorithmus, Excel- & PDF-Export
-├── docs/
-│   └── scheduling-rules.md       # Planungsregeln und aktuelle Konfiguration
+├── docs/                         # Dokumentation (VitePress)
+│   ├── configuration/            # Alle Einstellungen
+│   ├── timetable/                # Erstellen, Warnungen, Export
+│   ├── scheduling-rules.md       # Regelwerk
+│   └── public/                   # Bilder, Video und Beispielschule
+├── scripts/docs/                 # Bilder der Dokumentation erzeugen
 ├── src-tauri/                    # Rust/Tauri-Backend
 │   ├── src/
 │   │   ├── lib.rs                # Tauri-App-Setup & Plugin-Registrierung

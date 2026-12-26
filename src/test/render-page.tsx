@@ -8,6 +8,13 @@ import { toast } from "@/hooks/use-toast";
 // jsdom has no layout and lacks this function, which select fields call when they open
 Element.prototype.scrollIntoView ??= () => {};
 
+// The same applies to popovers, which observe the size of their arrow
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 /** Shows a page together with its messages. */
 export const renderPage = (page: ReactElement) => {
   // Replaces the message of the previous test, because only one is shown at a time
@@ -25,6 +32,14 @@ export const clickButton = async (name: string) =>
 
 export const clickCheckbox = (name: string | RegExp) =>
   userEvent.click(screen.getByRole("checkbox", { name }));
+
+/** The part of the form below a heading, which can share its row with a help button. */
+export const section = (label: string | RegExp) => {
+  const row = screen.getByText(label).parentElement!;
+  const helpButtons = within(row).queryAllByRole("button", { name: /^Hilfe zu/ });
+  const hasHelp = helpButtons.some((button) => button.parentElement === row);
+  return within(hasHelp ? row.parentElement! : row);
+};
 
 /** Replaces the text of an input field. */
 export const fill = async (input: HTMLElement, text: string) => {

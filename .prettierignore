@@ -5,3 +5,5 @@
 /src-tauri/gen
 /src-tauri/target
 package-lock.json
+/docs/.vitepress/cache
+/docs/.vitepress/dist

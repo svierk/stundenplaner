@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Download, Upload, Database, AlertTriangle, Clock } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { save, open } from "@tauri-apps/plugin-dialog";
+import { HelpButton } from "@/components/help/help-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -114,6 +115,7 @@ export function SettingsPage() {
           <CardTitle className="flex items-center gap-2">
             <Clock className="h-4 w-4" />
             Unterrichtsstunden pro Klassenstufe
+            <HelpButton setting="hoursPerDay" />
           </CardTitle>
           <CardDescription>
             Legt fest, wie viele Unterrichtsstunden pro Tag je Klassenstufe mindestens und höchstens
