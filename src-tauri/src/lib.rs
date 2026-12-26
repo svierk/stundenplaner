@@ -3,7 +3,13 @@ mod backup;
 mod db;
 
 use tauri::plugin::{Builder as PluginBuilder, TauriPlugin};
-use tauri::Runtime;
+use tauri::{AppHandle, Runtime};
+
+/// Starts the app again, after an update in its new version.
+#[tauri::command]
+fn restart_app(app: AppHandle) {
+    app.request_restart();
+}
 
 /// Applies an import and repairs the migration history before the SQL plugin opens the
 /// database. Runs as a plugin because plugins are initialised before any window can access
@@ -31,6 +37,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(prepare_database_plugin())
         .plugin(
             tauri_plugin_sql::Builder::default()
@@ -38,9 +45,11 @@ pub fn run() {
                 .build(),
         )
         .invoke_handler(tauri::generate_handler![
+            backup::back_up_database,
             backup::export_database,
             backup::import_database,
             backup::save_file,
+            restart_app,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

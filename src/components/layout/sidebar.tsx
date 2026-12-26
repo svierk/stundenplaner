@@ -1,7 +1,9 @@
 import { NavLink } from "react-router-dom";
-import { BookOpen, Users, GraduationCap, Settings, LayoutGrid } from "lucide-react";
+import { BookOpen, Download, Users, GraduationCap, Settings, LayoutGrid } from "lucide-react";
 import { TimetableIcon } from "@/components/ui/timetable-icon";
+import { UpdateDialog } from "@/components/updates/update-dialog";
 import { cn } from "@/lib/utils";
+import { useUpdateStore } from "@/stores/update-store";
 import { version } from "../../../package.json";
 import logo from "../../../src-tauri/icons/icon.svg";
 
@@ -15,6 +17,8 @@ const navItems = [
 ];
 
 export function Sidebar() {
+  const updateVersion = useUpdateStore((state) => state.version);
+
   return (
     <aside className="flex h-full w-56 flex-col border-r border-gray-200 bg-white shadow-sm">
       <div className="flex h-14 items-center gap-2.5 border-b border-gray-200 px-4">
@@ -48,6 +52,14 @@ export function Sidebar() {
         ))}
       </nav>
       <div className="border-t border-gray-200 px-4 py-3">
+        {updateVersion && (
+          <UpdateDialog>
+            <button className="mb-2 flex cursor-pointer items-center gap-2 text-sm font-medium text-primary hover:underline">
+              <Download className="h-4 w-4 shrink-0" />
+              Update verfügbar
+            </button>
+          </UpdateDialog>
+        )}
         <p className="text-xs text-gray-400">v{version}</p>
       </div>
     </aside>

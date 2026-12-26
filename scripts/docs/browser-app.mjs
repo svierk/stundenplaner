@@ -49,6 +49,8 @@ export async function connectApp(page) {
     "plugin:dialog|save": ({ options }) => options.defaultPath,
     "plugin:dialog|open": () => fileToOpen?.path ?? null,
     "plugin:fs|read_text_file": () => [...Buffer.from(fileToOpen.content)],
+    // The app looks for updates when it starts and finds none
+    "plugin:updater|check": () => null,
     save_file: ({ path, data }) => void savedFiles.set(path, Buffer.from(data)),
   };
   await page.exposeFunction("answerTauri", (command, args) => {

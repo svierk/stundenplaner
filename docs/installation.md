@@ -29,11 +29,20 @@ Es erscheint „Der Computer wurde durch Windows geschützt“. Klicken Sie auf 
 2. Öffnen Sie _Systemeinstellungen_ → _Datenschutz & Sicherheit_.
 3. Klicken Sie weiter unten auf _Dennoch öffnen_.
 
-Nach einem Update ist das erneut nötig.
+Nach einem Update, das Sie selbst herunterladen, ist das erneut nötig. Bei einem Update aus der App heraus nicht.
 
 ## Aktualisieren
 
-Die App sucht nicht selbst nach Updates. Laden Sie die neue Version herunter und installieren Sie sie über die alte. Ihre Daten liegen getrennt von der App und bleiben erhalten.
+Ab Version 1.2.0 sucht die App bei jedem Start nach einer neuen Version. Gibt es eine, steht unten links _Update verfügbar_. Von Hand geht das unter _Einstellungen_ → _Nach Updates suchen_. Dort lässt sich die Suche beim Start auch abschalten.
+
+- **Windows und macOS:** Klicken Sie auf _Herunterladen_ und danach auf _Installieren und neu starten_. Die App sichert vorher Ihre Daten.
+- **Linux:** Die App öffnet die Download-Seite. Installieren Sie das neue Paket mit der Paketverwaltung.
+
+Ihre Daten liegen getrennt von der App und bleiben erhalten.
+
+### Von Hand aktualisieren
+
+Ältere Versionen suchen nicht selbst nach Updates. Laden Sie die neue Version herunter, beenden Sie die App und installieren Sie die neue Version über die alte.
 
 ::: tip
 Legen Sie vorher unter _Einstellungen_ → _Datenbank exportieren_ eine [Sicherung](/data#daten-sichern) an.

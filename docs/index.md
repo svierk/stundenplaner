@@ -62,7 +62,7 @@ features:
       width: 28
       height: 28
     title: Daten bleiben auf dem Gerät
-    details: Alle Eingaben werden nur lokal gespeichert. Die App braucht weder Konto noch Cloud noch Internet.
+    details: Alle Eingaben werden nur lokal gespeichert. Die App braucht weder Konto noch Cloud und funktioniert ohne Internet.
     link: /data
     linkText: Datenschutz und Sicherung
 ---
