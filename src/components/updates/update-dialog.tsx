@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -12,8 +11,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { useToast } from "@/hooks/use-toast";
 import { useUpdateStore } from "@/stores/update-store";
+import { openPage } from "@/utils/open-page";
 import { version as installedVersion } from "../../../package.json";
 
 const DOWNLOAD_PAGE = "github.com/svierk/stundenplaner/releases/latest";
@@ -78,24 +77,13 @@ function Status() {
 /** What the user can do next, besides closing the dialog. */
 function NextStep() {
   const { status, installable, search, download, install } = useUpdateStore();
-  const { toast } = useToast();
-
-  const openDownloadPage = async () => {
-    try {
-      await openUrl(`https://${DOWNLOAD_PAGE}`);
-    } catch {
-      toast({
-        variant: "destructive",
-        title: "Die Download-Seite konnte nicht geöffnet werden",
-        description: DOWNLOAD_PAGE,
-      });
-    }
-  };
 
   if (status === "available" && installable)
     return <Button onClick={download}>Herunterladen</Button>;
   if (status === "available" || status === "installation-failed")
-    return <Button onClick={openDownloadPage}>Zur Download-Seite</Button>;
+    return (
+      <Button onClick={() => openPage("Download-Seite", DOWNLOAD_PAGE)}>Zur Download-Seite</Button>
+    );
   if (status === "downloaded")
     return <Button onClick={install}>Installieren und neu starten</Button>;
   if (status === "search-failed") return <Button onClick={search}>Erneut suchen</Button>;
