@@ -1,11 +1,22 @@
 import { NavLink } from "react-router-dom";
-import { BookOpen, Download, Users, GraduationCap, Settings, LayoutGrid } from "lucide-react";
+import {
+  BookOpen,
+  CircleQuestionMark,
+  Download,
+  Users,
+  GraduationCap,
+  Settings,
+  LayoutGrid,
+} from "lucide-react";
 import { TimetableIcon } from "@/components/ui/timetable-icon";
 import { UpdateDialog } from "@/components/updates/update-dialog";
 import { cn } from "@/lib/utils";
 import { useUpdateStore } from "@/stores/update-store";
+import { openPage } from "@/utils/open-page";
 import { version } from "../../../package.json";
 import logo from "../../../src-tauri/icons/icon.svg";
+
+const DOCUMENTATION = "svierk.github.io/stundenplaner";
 
 const navItems = [
   { to: "/", label: "Dashboard", icon: LayoutGrid, end: true },
@@ -60,6 +71,13 @@ export function Sidebar() {
             </button>
           </UpdateDialog>
         )}
+        <button
+          onClick={() => openPage("Dokumentation", DOCUMENTATION)}
+          className="mb-2 flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-600 hover:text-gray-900 hover:underline"
+        >
+          <CircleQuestionMark className="h-4 w-4 shrink-0 text-gray-400" />
+          Dokumentation
+        </button>
         <p className="text-xs text-gray-400">v{version}</p>
       </div>
     </aside>
